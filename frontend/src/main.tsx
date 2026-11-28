@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './shared/index.css'
+import './shared/styles/base.css'
 import App from './app/App.tsx'
-import './shared/HaruhayUI.css'
+import './shared/styles/HaruhayUI.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

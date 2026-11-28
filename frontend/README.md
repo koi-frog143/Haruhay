@@ -2,6 +2,17 @@
 
 See the [Haruhay test guide](../README.md) for the full suite, disposable database setup, and staff logins.
 
+## Source layout
+
+| Files | Where to find them |
+| --- | --- |
+| React entry point and route handling | [`src/main.tsx`](src/main.tsx) and [`src/app/`](src/app) |
+| Screens, feature styles, APIs, and data helpers | [`src/features/`](src/features), grouped by workflow |
+| Sign-in, registration, password recovery, and account previews | [`src/features/auth/`](src/features/auth). Start with `RegistrationFlow.tsx` for live sign-in and sign-up or `AuthPreview.tsx` for sample forms. |
+| Shared components and styles | [`src/shared/`](src/shared). The [global styles](src/shared/styles) define the base styles and theme overrides. |
+| Artwork maps and local media | The `*-artwork.json` files live with [auth](src/features/auth/auth-artwork.json), [landing](src/features/landing/landing-artwork.json), and [owner](src/features/owner/admin-artwork.json). The media they reference live in [`public/assets/`](public/assets). |
+| Project configuration | [`package.json`](package.json), [`package-lock.json`](package-lock.json), [`tsconfig.json`](tsconfig.json) and its referenced configs, [`vite.config.ts`](vite.config.ts), and [`eslint.config.js`](eslint.config.js) are at the frontend root. |
+
 Database-backed visitor requests, QR passes, property guard accounts and explicit check-in/out are documented in [VISITOR-QR.md](../VISITOR-QR.md), including local setup, permissions, scanner fallback and tests.
 
 React + TypeScript + Vite implementation of the Haruhay website, authentication previews, resident portal and administrator workspace from Figma.

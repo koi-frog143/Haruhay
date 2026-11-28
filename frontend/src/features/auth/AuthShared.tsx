@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import artwork from './auth-artwork.json'
-import './App.css'
+import './AuthLayout.css'
 
-type Screen = 'login' | 'register' | 'reset'
+export type AuthScreen = 'login' | 'register' | 'reset'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; icon: string; error?: ReactNode }
 export function AuthField({ label, icon, error, id, type = 'text', ...props }: FieldProps) {
@@ -20,7 +20,7 @@ export function AuthField({ label, icon, error, id, type = 'text', ...props }: F
   </div>
 }
 
-export function WelcomePanel({ screen }: { screen: Screen }) {
+export function WelcomePanel({ screen }: { screen: AuthScreen }) {
   const art = artwork[screen]
   return <aside className="welcome-panel" aria-label="Welcome to Haruhay">
     <img className="circle circle-bottom" src={art.DecorativeCircle} alt="" />
