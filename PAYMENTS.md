@@ -31,4 +31,4 @@ Haruhay records payments made outside the app. The owner verifies each report ag
 | `GET /api/{resident\|owner}/payments/{id}/proof` and `.../receipt` | Authorized proof or receipt |
 | `GET /api/owner/payment-collections` | Net ledger totals by month and outstanding bills |
 
-Run the backend tests using the isolated H2 test profile or the dedicated PostgreSQL database `haruhay_registration_test`. For the browser suite, seed a fresh disposable environment with `frontend/scripts/check-onboarding-ui.mjs`, then run `frontend/scripts/check-live-payments-ui.mjs` against the same backend.
+Run the backend tests using the isolated H2 test profile or the dedicated PostgreSQL database `haruhay_registration_test`. For the browser suite, seed a fresh disposable environment with `frontend/tests/browser/registration/check-onboarding-ui.mjs`, then run `frontend/tests/browser/workflows/check-live-payments-ui.mjs` against the same backend.

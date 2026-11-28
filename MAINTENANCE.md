@@ -37,4 +37,4 @@ Routes are under `/api/maintenance` and require sign-in. Write requests use the 
 
 Run the backend tests against the isolated H2 test profile or a dedicated PostgreSQL database named `haruhay_registration_test`. Run `npm.cmd run lint` and `npm.cmd run build` from `frontend`.
 
-For browser verification, create the owner and approved test resident with `frontend/scripts/check-onboarding-ui.mjs` against a fresh disposable backend. Then run `frontend/scripts/check-maintenance-ui.mjs` with the same browser and backend settings. The script creates and exercises dedicated technician accounts.
+For browser verification, create the owner and approved test resident with `frontend/tests/browser/registration/check-onboarding-ui.mjs` against a fresh disposable backend. Then run `frontend/tests/browser/workflows/check-maintenance-ui.mjs` with the same browser and backend settings. The script creates and exercises dedicated technician accounts.

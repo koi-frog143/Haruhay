@@ -32,7 +32,7 @@ The Figma page represents the key flows and states. The app retains the full det
 
 Local before-and-after public screenshots and representative application, validation, and resident screenshots are in `frontend/.ui-verification/ux-redesign/`. Guard, owner approval, and package screenshots are in the existing browser verification folders. The before images use an archived copy of the starting Git revision and the same disposable environment.
 
-Use `frontend/scripts/check-ux-redesign-ui.mjs` after the onboarding browser suite with the same disposable backend. Set `UI_ORIGIN`, `UI_DEBUG` and `DEV_OWNER_PASSWORD` in the test terminal. An optional `UI_BASE_ORIGIN` serves the starting revision for comparison screenshots.
+Use `frontend/tests/browser/workflows/check-ux-redesign-ui.mjs` after the onboarding browser suite with the same disposable backend. Set `UI_ORIGIN`, `UI_DEBUG` and `DEV_OWNER_PASSWORD` in the test terminal. An optional `UI_BASE_ORIGIN` serves the starting revision for comparison screenshots.
 
 Lint, the production build, and 189 browser checks passed across onboarding (17), live workspaces (48), approval and billing (6), visitor QR (14), listing drafts (8), Holding Station (7), admin preview (41), resident preview (42), focused UX verification (4), and public accessibility spot checks (2). The focused checks used public widths of 320, 390, 768, and 1440 CSS pixels. The public spot checks covered accessible names, contrast, touch size, larger text, and reduced motion. The existing browser suites also checked keyboard focus, saved data, scoped guard access, camera denial, CSV exports, approval, and package release. Vite reported its usual main bundle size advisory.
 
