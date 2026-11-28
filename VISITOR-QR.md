@@ -6,7 +6,7 @@ Visitor requests, approvals, passes, visits, movements and audit events are now 
 
 Follow [REGISTRATION.md](REGISTRATION.md) for credentials and backend startup. Flyway applies V7 and V8 automatically. The dev profile creates and reuses `.local/visitor-pass.key`.
 
-From `haruhay-backend/haruhay-backend`:
+From `haruhay-backend`:
 
 ```powershell
 .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'

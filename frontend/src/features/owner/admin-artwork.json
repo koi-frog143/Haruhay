@@ -6,7 +6,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -21,7 +21,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -31,7 +31,7 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -41,7 +41,7 @@
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -51,27 +51,27 @@
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgIconUsers1": {
-      "src": "/assets/admin/IconUsers1-6387f72e08.svg",
+      "src": "/assets/dashboard/icon-users-metric.svg",
       "width": 24,
       "height": 24
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
@@ -86,7 +86,7 @@
       "height": 24
     },
     "imgIconWallet1": {
-      "src": "/assets/admin/IconWallet1-f1600683cf.svg",
+      "src": "/assets/dashboard/icon-wallet-metric.svg",
       "width": 24,
       "height": 24
     },
@@ -108,12 +108,12 @@
   },
   "18:1809": {
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -138,12 +138,12 @@
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -153,12 +153,12 @@
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
@@ -168,27 +168,27 @@
       "height": 21
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
     "imgIconUsers1": {
-      "src": "/assets/admin/IconUsers1-6387f72e08.svg",
+      "src": "/assets/dashboard/icon-users-metric.svg",
       "width": 24,
       "height": 24
     },
     "imgIconCheck": {
-      "src": "/assets/admin/IconCheck-b6afe6ec5d.svg",
+      "src": "/assets/dashboard/maintenance-check-metric.svg",
       "width": 24,
       "height": 24
     },
     "imgIconClock": {
-      "src": "/assets/admin/IconClock-f40c639414.svg",
+      "src": "/assets/dashboard/maintenance-clock-metric.svg",
       "width": 24,
       "height": 24
     },
@@ -215,12 +215,12 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -235,12 +235,12 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -255,22 +255,22 @@
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
@@ -282,7 +282,7 @@
   },
   "18:2055": {
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -297,7 +297,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -312,12 +312,12 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -327,7 +327,7 @@
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
@@ -337,22 +337,22 @@
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
     "imgIconUsers1": {
-      "src": "/assets/admin/IconUsers1-6387f72e08.svg",
+      "src": "/assets/dashboard/icon-users-metric.svg",
       "width": 24,
       "height": 24
     },
@@ -364,12 +364,12 @@
   },
   "18:2184": {
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -389,12 +389,12 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -409,7 +409,7 @@
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
@@ -419,17 +419,17 @@
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
@@ -444,14 +444,14 @@
       "height": 24
     },
     "imgIconCheck": {
-      "src": "/assets/admin/IconCheck-b6afe6ec5d.svg",
+      "src": "/assets/dashboard/maintenance-check-metric.svg",
       "width": 24,
       "height": 24
     }
   },
   "18:2308": {
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -466,7 +466,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -481,12 +481,12 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -501,22 +501,22 @@
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
@@ -526,17 +526,17 @@
       "height": 35
     },
     "imgIconUsers1": {
-      "src": "/assets/admin/IconUsers1-6df2050256.svg",
+      "src": "/assets/dashboard/visitor-users.svg",
       "width": 19,
       "height": 19
     },
     "imgIconClock": {
-      "src": "/assets/admin/IconClock-082b9dbdfd.svg",
+      "src": "/assets/dashboard/maintenance-clock-timeline.svg",
       "width": 19,
       "height": 19
     },
     "imgIconCheck": {
-      "src": "/assets/admin/IconCheck-838e14cdb7.svg",
+      "src": "/assets/dashboard/maintenance-check-timeline.svg",
       "width": 19,
       "height": 19
     }
@@ -548,12 +548,12 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -573,7 +573,7 @@
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -593,32 +593,32 @@
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
     "imgIconBox1": {
-      "src": "/assets/admin/IconBox1-cd054bff75.svg",
+      "src": "/assets/dashboard/icon-box-metric.svg",
       "width": 24,
       "height": 24
     },
     "imgIconCheck": {
-      "src": "/assets/admin/IconCheck-b6afe6ec5d.svg",
+      "src": "/assets/dashboard/maintenance-check-metric.svg",
       "width": 24,
       "height": 24
     },
@@ -645,7 +645,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -655,7 +655,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -670,7 +670,7 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
@@ -680,27 +680,27 @@
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
     "imgIconWallet1": {
-      "src": "/assets/admin/IconWallet1-f1600683cf.svg",
+      "src": "/assets/dashboard/icon-wallet-metric.svg",
       "width": 24,
       "height": 24
     },
@@ -710,7 +710,7 @@
       "height": 240
     },
     "imgIconClock": {
-      "src": "/assets/admin/IconClock-f40c639414.svg",
+      "src": "/assets/dashboard/maintenance-clock-metric.svg",
       "width": 24,
       "height": 24
     },
@@ -737,7 +737,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -757,7 +757,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -777,32 +777,32 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },
     "imgIconShield1": {
-      "src": "/assets/admin/IconShield1-9409f19de4.svg",
+      "src": "/assets/dashboard/icon-shield-safety.svg",
       "width": 26,
       "height": 26
     }
@@ -814,7 +814,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -824,7 +824,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -839,12 +839,12 @@
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
@@ -854,12 +854,12 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
@@ -869,12 +869,12 @@
       "height": 21
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     }
@@ -891,7 +891,7 @@
       "height": 21
     },
     "imgHaruhayFinalWebFallbackWordmark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackWordmark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackWordmark.png",
       "width": 929,
       "height": 247
     },
@@ -906,17 +906,17 @@
       "height": 21
     },
     "imgIconBox": {
-      "src": "/assets/admin/IconBox-b82daf0b40.svg",
+      "src": "/assets/dashboard/icon-box-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgIconWallet": {
-      "src": "/assets/admin/IconWallet-2149c46935.svg",
+      "src": "/assets/dashboard/icon-wallet-nav.svg",
       "width": 21,
       "height": 21
     },
     "imgHaruhayFinalWebFallbackMark": {
-      "src": "/assets/landing/HaruhayFinalWebFallbackMark.png",
+      "src": "/assets/brand/HaruhayFinalWebFallbackMark.png",
       "width": 683,
       "height": 705
     },
@@ -931,22 +931,22 @@
       "height": 21
     },
     "imgIconSearch": {
-      "src": "/assets/admin/IconSearch-78e4aea8d7.svg",
+      "src": "/assets/dashboard/icon-search.svg",
       "width": 19,
       "height": 19
     },
     "imgIconBell": {
-      "src": "/assets/admin/IconBell-5e71941c64.svg",
+      "src": "/assets/dashboard/icon-bell.svg",
       "width": 21,
       "height": 21
     },
     "imgIconShield": {
-      "src": "/assets/admin/IconShield-9f94e4c0ed.svg",
+      "src": "/assets/dashboard/icon-shield.svg",
       "width": 24,
       "height": 24
     },
     "imgDecorativeCircle": {
-      "src": "/assets/admin/DecorativeCircle-4ee4e9803a.svg",
+      "src": "/assets/dashboard/notification-dot.svg",
       "width": 8,
       "height": 8
     },

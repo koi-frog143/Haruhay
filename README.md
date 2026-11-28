@@ -2,11 +2,13 @@
 
 Use this guide to test Haruhay from sign-up and owner approval through day-to-day resident, owner, guard, and technician workflows. Commands below use PowerShell and assume you start at the repository root unless a step specifies another directory.
 
+The Maven project lives directly in [`haruhay-backend/`](haruhay-backend). See the [registration guide](REGISTRATION.md#start-with-your-own-blank-owner-account) to start the backend and reuse an existing local database.
+
 ## Test files
 
 | Location | Contents |
 | --- | --- |
-| [Backend tests](haruhay-backend/haruhay-backend/src/test) | Spring Boot integration tests by feature and the isolated H2 configuration |
+| [Backend tests](haruhay-backend/src/test) | Spring Boot integration tests by feature and the isolated H2 configuration |
 | [Browser registration checks](frontend/tests/browser/registration) | Onboarding, application status, room terms, approval, and live portal navigation |
 | [Browser workflow checks](frontend/tests/browser/workflows) | Visitors, maintenance, payments, tenancies, and interactions across workspaces |
 | [Browser preview checks](frontend/tests/browser/preview) | Sample owner and resident portals, room listing drafts, and mocked regressions |
@@ -16,7 +18,7 @@ Use Java 21, Node.js 24, and Chrome for this recipe. Maven runs through the repo
 
 ## Backend integration tests
 
-From `haruhay-backend/haruhay-backend`, use a fresh test shell and clear any datasource overrides. The test profile uses an in-memory H2 database. Maven writes its reports under `target/surefire-reports/`.
+From `haruhay-backend`, use a fresh test shell and clear any datasource overrides. The test profile uses an in-memory H2 database. Maven writes its reports under `target/surefire-reports/`.
 
 ```powershell
 Remove-Item Env:SPRING_DATASOURCE_URL, Env:SPRING_DATASOURCE_USERNAME, Env:SPRING_DATASOURCE_PASSWORD, Env:SPRING_DATASOURCE_DRIVER_CLASS_NAME -ErrorAction SilentlyContinue
@@ -105,7 +107,7 @@ These run with Vite and Chrome. They exercise sample data or mocked responses.
 
 ### Live checks
 
-Start a disposable backend in a separate terminal from `haruhay-backend/haruhay-backend`. Use a fresh directory name for each new full run, and keep that same name through the visitor restart check.
+Start a disposable backend in a separate terminal from `haruhay-backend`. Use a fresh directory name for each new full run, and keep that same name through the visitor restart check.
 
 ```powershell
 $testRun = 'target/test-browser-run'
@@ -135,7 +137,7 @@ In the frontend check terminal, set the same disposable owner credentials and ma
 ```powershell
 $env:UI_OWNER_EMAIL = 'owner@onboarding.test'
 $env:DEV_OWNER_PASSWORD = 'Haruhay-fixture-owner42'
-$env:UI_MAIL_DIR = '..\haruhay-backend\haruhay-backend\target\test-browser-run\mail'
+$env:UI_MAIL_DIR = '..\haruhay-backend\target\test-browser-run\mail'
 ```
 
 | Order | Command | What it covers |
@@ -153,7 +155,7 @@ $env:UI_MAIL_DIR = '..\haruhay-backend\haruhay-backend\target\test-browser-run\m
 | 11 | `node tests/browser/workflows/check-cross-workspace-ui.mjs` | Settings, export download, announcements, notification reads, support, Holding Station, access history, and password reset |
 | 12 | `node tests/browser/workflows/check-visitor-restart-ui.mjs` | Pass recovery and logbook persistence after a backend restart |
 
-Before step 12, stop the disposable Spring Boot process and start it again with the same database and visitor pass key. Keep the step 3 results in `frontend/.ui-verification/visitor-qr/results.json`. `check-registration-ui.mjs` is an alias for onboarding. Run one of those two entry points per fresh database.
+Before step 12, stop the disposable Spring Boot process and start it again with the same database and visitor pass key. Keep the step 3 results in `frontend/.ui-verification/visitor-qr/results.json`.
 
 These checks use local-file email and exercise QR workflows without physical hardware. To test actual scanning, manually use an authorized guard session and a real camera. Verify SMTP delivery separately with your email provider and test recipient.
 

@@ -19,7 +19,7 @@ Use JDK 21+ and Node/npm. The project targets Java 21 / Spring Boot 4.1.1 and wa
 From the repository root in PowerShell:
 
 ~~~powershell
-cd haruhay-backend/haruhay-backend
+cd haruhay-backend
 $env:DEV_OWNER_EMAIL = 'your-personal-email@example.com'
 $env:DEV_OWNER_NAME = 'Your real name'
 $env:DEV_OWNER_PASSWORD = 'Choose-your-own-long-password42'
@@ -41,6 +41,8 @@ Open **http://localhost:5173/#/login**. Sign in with the owner email/password yo
 Applicants use **http://localhost:5173/#/register** and choose the property you added. Until then, signup clearly says that no properties are available.
 
 The dev profile now defaults to **.local/haruhay-live.mv.db**, relative to the backend folder. It creates **no sample properties, rooms, residents, balances, payments, tickets or visits**. Only the owner explicitly configured through environment variables is bootstrapped. If both owner email/password are absent, the backend starts empty; configure both and restart to create your owner.
+
+If your checkout still has a `.local` folder inside the former inner backend directory, stop the backend and move that folder directly under `haruhay-backend/` before starting again. This brings over your database, local mail, and visitor-pass key. If you already have a `haruhay-backend/.local` folder, back up both folders and choose which database to use before moving anything.
 
 The earlier **.local/registration.mv.db** is preserved and no longer selected by default. No existing data was deleted. To deliberately use an existing database, set SPRING_DATASOURCE_URL to its H2 JDBC URL before starting; Flyway applies V2 and retains its records. Make a backup before migrating important data. Existing active tenancies remain active. Existing pending room invitations are reviewed through the current application UI.
 
@@ -64,10 +66,10 @@ The gmail profile configures smtp.gmail.com:587 with required STARTTLS, certific
 
 Enable Google 2-Step Verification and generate an app password at httpvvs://myaccount.google.com/apppasswords while signed in to that Gmail account. Use the app password, not your normal Google password. Do not share it in chat or commit it.
 
-From the backend folder:
+From the repository root:
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-gmail.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\haruhay-backend\start-gmail.ps1
 ~~~
 
 The script privately prompts for the Google app password and, if missing from your terminal environment, the separate Haruhay owner password. It defaults DEV_OWNER_EMAIL to the sender only when no owner email was configured. An existing owner keeps its stored Haruhay password; this does not reset accounts. Secrets exist only in the process environment while the backend runs and are restored/removed when the script exits. No password is saved in a configuration file.

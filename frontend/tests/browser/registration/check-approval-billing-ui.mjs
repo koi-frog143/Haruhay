@@ -30,7 +30,7 @@ try{
     await text('We sent a verification link when you created your account.');await text('Resend verification email')
     for(const width of [1440,390]){await b.viewport(width);await b.evaluate('document.querySelector(".application-account").scrollIntoView({block:"center"})');await geometry();await b.screenshot(width+'-verification-wording')}
   })
-  const mail=await readFile(path.resolve(process.env.UI_MAIL_DIR||'../haruhay-backend/haruhay-backend/target/approval-polish-mail',account.id+'.txt'),'utf8')
+  const mail=await readFile(path.resolve(process.env.UI_MAIL_DIR||'../haruhay-backend/target/approval-polish-mail',account.id+'.txt'),'utf8')
   await post('/public/email/verify',{token:mail.match(/token=([A-Za-z0-9_-]+)/)[1]})
   await login(process.env.UI_OWNER_EMAIL||'owner@onboarding.test',process.env.DEV_OWNER_PASSWORD);await b.navigate('/admin/applications');await text(name)
   await b.check('Owner sees the selected room and approval cannot choose an unrelated room',async()=>{

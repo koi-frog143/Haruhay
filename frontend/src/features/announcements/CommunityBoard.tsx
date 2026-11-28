@@ -11,7 +11,7 @@ import { ApiError, api } from '../auth/registrationApi'
 import { getWorkspaceSession, isLiveWorkspace } from '../../app/workspaceSession'
 
 const asset = (name: string) => `./assets/dashboard/${name}`
-const liveIcons = { GENERAL: 'community-calendar.svg', MAINTENANCE: 'community-droplet.svg', COMMUNITY: 'community-heart-card.svg' }
+const liveIcons = { GENERAL: 'billing-calendar.svg', MAINTENANCE: 'community-droplet.svg', COMMUNITY: 'community-heart-card.svg' }
 type BoardNotice = Pick<Announcement, 'id' | 'title' | 'description' | 'date' | 'icon' | 'category'> & { detail?: string; property?: string }
 
 export default function CommunityBoard({ announcementId }: { announcementId?: string }) {

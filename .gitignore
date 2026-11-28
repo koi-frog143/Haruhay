@@ -8,7 +8,7 @@
 **/dist/
 **/build/
 **/.vite/
-frontend/.ui-verification/
+.ui-verification/
 
 # Spring Boot / Maven
 **/target/
@@ -37,3 +37,4 @@ npm-debug.log*
 # Operating system files
 .DS_Store
 Thumbs.db
+[Dd]esktop.ini
