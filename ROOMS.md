@@ -59,10 +59,10 @@ From the backend folder: `./mvnw.cmd -o test` (or omit -o when dependencies need
 Browser checks: start an isolated backend with DEV_OWNER_EMAIL=owner@onboarding.test, DEV_OWNER_NAME=Browser Owner, DEV_OWNER_PASSWORD=Browser-owner-password42, a fresh H2 database under target, and HARUHAY_LOCAL_MAIL_DIR=target/room-flow-mail. Point Vite at it with HARUHAY_API_TARGET. Start isolated Chrome remote debugging and set UI_ORIGIN, UI_DEBUG, DEV_OWNER_PASSWORD and UI_MAIL_DIR for the scripts. Run sequentially from frontend:
 
 ```
-node scripts/check-onboarding-ui.mjs
-node scripts/check-room-flow-ui.mjs
-node scripts/check-live-workspaces-ui.mjs
-node scripts/check-signup-email-ui.mjs
+node tests/browser/registration/check-onboarding-ui.mjs
+node tests/browser/registration/check-room-flow-ui.mjs
+node tests/browser/registration/check-live-workspaces-ui.mjs
+node tests/browser/preview/check-signup-email-ui.mjs
 ```
 
 The normal local database was backed up and test applicants/registrations reset after implementation, preserving the owner, properties and rooms. Backups are under backend `.local/backups`. Existing credentials are unchanged.

@@ -1,5 +1,7 @@
 # Haruhay frontend
 
+See the [Haruhay test guide](../README.md) for the full suite, disposable database setup, and staff logins.
+
 Database-backed visitor requests, QR passes, property guard accounts and explicit check-in/out are documented in [VISITOR-QR.md](../VISITOR-QR.md), including local setup, permissions, scanner fallback and tests.
 
 React + TypeScript + Vite implementation of the Haruhay website, authentication previews, resident portal and administrator workspace from Figma.
@@ -69,7 +71,7 @@ The resident and admin portals share sample records and browser session storage.
 
 Figma supplies lightweight preview dialogs for exports and comments. Functional fields were added using the same dialog colors, type and spacing. Search, support drafts, notifications, payment preferences and service/announcement lists use matching minimal dialogs because detailed designs for those interactions were not supplied. Billing and activity fixtures retain the October 2026 design period and are explicitly labeled as sample data; counts reflect the available records rather than Figma's illustrative totals.
 
-For browser integration verification, start Vite and an isolated Chrome instance with remote debugging on port 9227, then run `node scripts/check-resident-ui.mjs` from this folder. The script creates its own browser tab, clears only that tab's session storage, checks all 12 resident routes at 1440px and 390px, and verifies exports, persistence, errors, focus, navigation and the existing Holding Station routes. Screenshots, asset geometry, downloaded CSVs and results are written to the ignored `.ui-verification` folder. `UI_ORIGIN` and `UI_DEBUG` can override the local URLs.
+For browser integration verification, start Vite and an isolated Chrome instance with remote debugging on port 9227, then run `node tests/browser/preview/check-resident-ui.mjs` from this folder. The script creates its own browser tab, clears only that tab's session storage, checks all 12 resident routes at 1440px and 390px, and verifies exports, persistence, errors, focus, navigation and the existing Holding Station routes. Screenshots, asset geometry, downloaded CSVs and results are written to the ignored `.ui-verification` folder. `UI_ORIGIN` and `UI_DEBUG` can override the local URLs.
 
 ## Assets
 
@@ -109,7 +111,7 @@ Design assumptions and boundaries:
 - Local storage is session storage in the same browser tab. There is no cross-device synchronization, server authorization, automatic retention deletion, email delivery or PDF receipt generation. Staff permissions and security options are saved policy preferences, not enforced backend controls.
 - The existing front desk URL, release validation, shelf occupancy, inquiries, editing/deletion and history use the same HoldingStation component inside the admin layout. Package release identity checks remain mandatory regardless of the saved security-policy preference.
 
-Run `node scripts/check-admin-ui.mjs` with Vite and the same isolated Chrome debugging setup described above. It checks all 11 admin screens at desktop and narrow widths, cross-portal state changes, forms, settings, exports, keyboard focus, navigation and the Holding Station workflows. Its screenshots, local asset geometry, CSV downloads and results are saved under `.ui-verification/admin`. Re-run the resident browser checks after modifying shared data helpers.
+Run `node tests/browser/preview/check-admin-ui.mjs` with Vite and the same isolated Chrome debugging setup described above. It checks all 11 admin screens at desktop and narrow widths, cross-portal state changes, forms, settings, exports, keyboard focus, navigation and the Holding Station workflows. Its screenshots, local asset geometry, CSV downloads and results are saved under `.ui-verification/admin`. Re-run the resident browser checks after modifying shared data helpers.
 
 ## Holding Station
 
@@ -132,4 +134,4 @@ Sample resident IDs are RES-0204 (current resident), RES-0101 (Marco), and RES-0
 The sample front desk view is not an authenticated staff area. Live Holding Station APIs are owner-only; separate staff accounts and notifications are not implemented.
 No standalone folder or separate server is required.
 
-Holding Station fix regressions: start Vite and an isolated Chrome remote-debugging instance, then run `node scripts/check-holding-fixes-ui.mjs` from frontend. Set `UI_ORIGIN` and `UI_DEBUG` if using different ports. This suite mocks API responses and covers account switching, late responses, logout/login, and the live release form without modifying real records. Run the backend test suite against both the isolated H2 profile and a dedicated `haruhay_registration_test` PostgreSQL database to verify generated-key compatibility.
+Holding Station fix regressions: start Vite and an isolated Chrome remote-debugging instance, then run `node tests/browser/preview/check-holding-fixes-ui.mjs` from frontend. Set `UI_ORIGIN` and `UI_DEBUG` if using different ports. This suite mocks API responses and covers account switching, late responses, logout/login, and the live release form without modifying real records. Run the backend test suite against both the isolated H2 profile and a dedicated `haruhay_registration_test` PostgreSQL database to verify generated-key compatibility.

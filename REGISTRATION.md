@@ -167,12 +167,12 @@ npm.cmd run build
 Browser checks use the existing Chrome DevTools helper on port 9227. Run sequentially:
 
 ~~~powershell
-node scripts/check-onboarding-ui.mjs
-node scripts/check-live-workspaces-ui.mjs
-node scripts/check-application-status-ui.mjs
-node scripts/check-admin-ui.mjs
-node scripts/check-resident-ui.mjs
-node scripts/check-signup-email-ui.mjs
+node tests/browser/registration/check-onboarding-ui.mjs
+node tests/browser/registration/check-live-workspaces-ui.mjs
+node tests/browser/registration/check-application-status-ui.mjs
+node tests/browser/preview/check-admin-ui.mjs
+node tests/browser/preview/check-resident-ui.mjs
+node tests/browser/preview/check-signup-email-ui.mjs
 ~~~
 
 The onboarding suite requires a fresh disposable dev database, with DEV_OWNER_EMAIL=owner@onboarding.test, DEV_OWNER_NAME=Browser Owner, a DEV_OWNER_PASSWORD also set in the test shell, and HARUHAY_LOCAL_MAIL_DIR=target/onboarding-mail. Set SPRING_DATASOURCE_URL to a fresh H2 file under target; do not use your normal local account database. UI_OWNER_EMAIL and UI_MAIL_DIR override the defaults. It creates its own real-form fixtures and active tenancy. Run the live-workspaces suite immediately afterward against that same disposable database. It checks the complete original navigation, actual account identity, empty module data, desktop/narrow pages and backend sign-out. Admin/resident preview suites explicitly select sample mode in their isolated browser tabs; the signup-email suite mocks delivery and creates no backend records.
