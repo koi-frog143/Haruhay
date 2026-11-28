@@ -44,7 +44,7 @@ try {
     await text('Check your inbox');await text('Verification needed')
     for(const width of [1440,390]){await b.viewport(width);await geometry();await b.screenshot(width+'-verify-email')}
   })
-  const mail=await readFile(path.resolve(process.env.UI_MAIL_DIR||'../haruhay-backend/haruhay-backend/target/onboarding-mail',account.id+'.txt'),'utf8')
+  const mail=await readFile(path.resolve(process.env.UI_MAIL_DIR||'../haruhay-backend/target/onboarding-mail',account.id+'.txt'),'utf8')
   await browserPost('/public/email/verify',{token:mail.match(/token=([A-Za-z0-9_-]+)/)[1]})
   await b.navigate('/account/status');await text('Pending owner approval')
   await b.check('Verified pending status matches the brand at desktop and narrow widths',async()=>{

@@ -141,8 +141,8 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
 
     <aside ref={sidebar} inert={narrow && !navigationOpen} id="resident-navigation" className={'resident-sidebar ' + (navigationOpen ? 'is-open' : '')} aria-label="Resident portal navigation">
       <a className="resident-brand" href={billingOnly ? '#/resident/payments' : limited ? '#/account/status' : '#/resident/dashboard'} aria-label="Haruhay home">
-        <img src={asset('haruhay-mark.png')} width="56" height="56" alt="" />
-        <img src={asset('haruhay-wordmark.png')} width="172" height="46" alt="Haruhay" />
+        <img src="./assets/brand/HaruhayFinalWebFallbackMark.png" width="56" height="56" alt="" />
+        <img src="./assets/brand/HaruhayFinalWebFallbackWordmark.png" width="172" height="46" alt="Haruhay" />
       </a>
 
       <nav className="resident-nav" aria-label="Resident portal">

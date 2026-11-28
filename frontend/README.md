@@ -86,7 +86,7 @@ For browser integration verification, start Vite and an isolated Chrome instance
 
 ## Assets
 
-Figma artwork is stored locally in public/assets/auth, public/assets/landing, public/assets/dashboard and public/assets/admin. Admin artwork reuses existing files when their content matches exactly; admin-artwork.json maps each design screen to its local assets and original SVG dimensions. DM Sans is bundled locally with its OFL license, so the UI does not depend on a font CDN.
+Figma artwork is stored in `public/assets/`. The logo and wordmark live in `public/assets/brand/`, and the artwork maps reuse files that match byte for byte. The owner artwork map includes the original SVG dimensions. DM Sans is bundled locally with its OFL license, so the UI does not depend on a font CDN.
 
 ## Administrator workspace
 

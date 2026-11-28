@@ -233,7 +233,7 @@ export function VerifySignInEmail() {
   useEffect(() => { document.title = 'Confirm sign-in email | Haruhay' }, [])
   return <main className="registration-shell">
     <section className="registration-card tenancy-verification">
-      <img src="./assets/dashboard/haruhay-wordmark.png" width="140" alt="Haruhay" />
+      <img src="./assets/brand/HaruhayFinalWebFallbackWordmark.png" width="140" alt="Haruhay" />
       <h1>Confirm sign-in email</h1>
       {verified ? <p role="status">Your email address is updated. Sign in with your new email and your existing password.</p>
         : <p>{token ? 'Confirm this address while signed in with your current email. Once confirmed, use the new address to sign in.' : 'This link is missing its verification code. Open the link from your email.'}</p>}

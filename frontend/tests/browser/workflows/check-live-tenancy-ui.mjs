@@ -11,7 +11,7 @@ const stamp = Date.now()
 const resident = 'resident-tenancy-' + stamp + '@example.test'
 const newEmail = 'resident-updated-' + stamp + '@example.test'
 const password = 'Browser-resident-password42'
-const mailDir = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/haruhay-backend/target/tenancy-browser-mail')
+const mailDir = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/target/tenancy-browser-mail')
 const b = await browserChecks('live-tenancy')
 
 async function wait(expression) {

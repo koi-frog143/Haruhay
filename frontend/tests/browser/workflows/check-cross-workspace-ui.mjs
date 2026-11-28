@@ -13,7 +13,7 @@ const guardPassword = 'Browser-cross-workspace-guard42'
 const supportSubject = `Billing question ${Date.now()}`
 const noticeTitle = `Front desk hours ${Date.now()}`
 const packageDescription = `Cross-workspace parcel ${Date.now()}`
-const mail = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/haruhay-backend/target/onboarding-mail')
+const mail = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/target/onboarding-mail')
 assert.ok(ownerPassword, 'Set the disposable owner password.')
 
 async function wait(expression) {

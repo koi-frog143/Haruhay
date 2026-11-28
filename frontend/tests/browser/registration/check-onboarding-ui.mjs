@@ -10,7 +10,7 @@ const password = process.env.DEV_OWNER_PASSWORD
 const residentPassword = 'Browser-resident-password42'
 const email = 'resident-' + Date.now() + '@example.test'
 const rejectedEmail = 'rejected-' + Date.now() + '@example.test'
-const mailDirectory = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/haruhay-backend/target/onboarding-mail')
+const mailDirectory = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/target/onboarding-mail')
 const b = await browserChecks('onboarding')
 const { check, navigate, route, evaluate, viewport, fill, submit, screenshot, contains, pause, tab, escape, send } = b
 async function until(expression, description) {
