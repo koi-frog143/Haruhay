@@ -19,7 +19,7 @@ The work followed guidance on visible system status and user control, field-leve
 
 ## Review the implementation
 
-Start the backend and frontend as documented in [REGISTRATION.md](REGISTRATION.md). Start at the landing page for the public journey, or sign in as a local test applicant, active resident, owner, or property-assigned guard. Use a separate test account and local-file verification email for automated checks.
+Start the backend and frontend as documented in the [registration guide](registration.md). Start at the landing page for the public journey, or sign in as a local test applicant, active resident, owner, or property-assigned guard. Use a separate test account and local-file verification email for automated checks.
 
 - Applicant and owner: choose a room and review terms, verify once, request corrections, then approve the agreed room. The applicant sees only Application status until approval.
 - Resident: check the next dashboard action and submit a visitor request with an invalid departure time. Check that the linked error focuses the field. Escape from the edited dialog and choose Keep editing.

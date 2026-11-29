@@ -4,7 +4,7 @@ Haruhay saves maintenance tickets for real accounts in the database. The sample 
 
 ## Use the workflow
 
-1. Start the Spring Boot backend and Vite frontend using the local setup in [REGISTRATION.md](REGISTRATION.md). Sign in with an owner account and have an approved resident with an active tenancy.
+1. Start the Spring Boot backend and Vite frontend using the local setup in the [registration guide](registration.md). Sign in with an owner account and have an approved resident with an active tenancy.
 2. In the owner workspace, open **Maintenance → Manage technicians**. Choose the property and create a technician with a dedicated email and an initial password of at least 12 characters. Share those credentials privately. This action creates the account without sending email.
 3. As the resident, select **Maintenance → Report an issue**. Choose a category and describe the issue. The property and room come from the tenancy. For shared areas, enter the specific location. Upload an optional JPEG or PNG photo.
 4. The owner opens **Needs assignment**, chooses a technician and priority, and saves the assignment. Critical escalation records the external technician and follow-up details. The assigned internal technician remains responsible for the ticket.
