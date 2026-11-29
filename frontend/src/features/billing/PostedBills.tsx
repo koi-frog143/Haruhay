@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { AdminStatus, AdminTable } from '../owner/AdminUI'
 import ReportPaymentDialog from './ReportPaymentDialog'
-import { usePreviewData } from '../../shared/previewStore'
+import { useWorkspaceData } from '../../shared/workspaceStore'
 import { getWorkspaceSession, refreshPaymentRecords } from '../../app/workspaceSession'
 import type { MonthlyBill } from '../../app/workspaceSession'
 import { money, periodLabel } from './billingData'
 import { billStatus, paymentDateLabel } from './paymentApi'
 
 export default function PostedBills({ onNotice }: { onNotice: (message: string) => void }) {
-  const workspace = usePreviewData(getWorkspaceSession)
+  const workspace = useWorkspaceData(getWorkspaceSession)
   const [selected, setSelected] = useState<MonthlyBill>()
   const bills = workspace?.bills ?? []
   return <section className="payment-live-section" aria-labelledby="posted-bills">

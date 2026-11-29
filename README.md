@@ -11,7 +11,7 @@ The Maven project lives directly in [`haruhay-backend/`](haruhay-backend). See t
 | [Backend tests](haruhay-backend/src/test) | Spring Boot integration tests by feature and the isolated H2 configuration |
 | [Browser registration checks](frontend/tests/browser/registration) | Onboarding, application status, room terms, approval, and live portal navigation |
 | [Browser workflow checks](frontend/tests/browser/workflows) | Visitors, maintenance, payments, tenancies, and interactions across workspaces |
-| [Browser preview checks](frontend/tests/browser/preview) | Sample owner and resident portals, room listing drafts, and mocked regressions |
+| [Mocked browser checks](frontend/tests/browser/mocked) | Room listing drafts, sign-up feedback, and Holding Station regressions |
 | [Staff fixtures](frontend/tests/browser/fixtures/seed-staff.mjs) | Reusable guard and technician accounts for manual testing |
 
 Use Java 21, Node.js 24, and Chrome for this recipe. Maven runs through the repository wrapper. Test database files, local mail, screenshots, and downloaded CSVs belong in ignored directories. Use the disposable database paths below so tests leave your normal development records untouched.
@@ -93,17 +93,17 @@ $env:UI_ORIGIN = 'http://127.0.0.1:15173'
 $env:UI_DEBUG = 'http://127.0.0.1:19227'
 ```
 
-### Preview and mocked checks
+Set `$env:UI_SKIP_SCREENSHOTS = '1'` to run the shared browser checks without saving screenshots.
 
-These run with Vite and Chrome. They exercise sample data or mocked responses.
+### Mocked API checks
+
+These run against Vite using mocked API responses in an isolated Chrome tab.
 
 | Command | What it covers |
 | --- | --- |
-| `node tests/browser/preview/check-admin-ui.mjs` | Owner preview routes, forms, reports, and Holding Station |
-| `node tests/browser/preview/check-resident-ui.mjs` | Resident preview routes, dialogs, exports, and local persistence |
-| `node tests/browser/preview/check-room-drafts-ui.mjs` | Listing draft behavior and dialog interactions |
-| `node tests/browser/preview/check-signup-email-ui.mjs` | Sign-up feedback for different email delivery results |
-| `node tests/browser/preview/check-holding-fixes-ui.mjs` | Holding Station account switching, late responses, and release validation |
+| `node tests/browser/mocked/check-room-drafts-ui.mjs` | Listing draft behavior and dialog interactions |
+| `node tests/browser/mocked/check-signup-email-ui.mjs` | Sign-up feedback for different email delivery results |
+| `node tests/browser/mocked/check-holding-fixes-ui.mjs` | Holding Station account switching, late responses, and release validation |
 
 ### Live checks
 
@@ -189,5 +189,5 @@ For a manual cross-role walkthrough, sign in as `owner@onboarding.test`, add and
 - [Visitor QR passes and logbook](docs/visitor-qr.md)
 - [Maintenance](docs/maintenance.md)
 - [Payments and receipts](docs/payments.md)
-- [Frontend and sample workspaces](frontend/README.md)
+- [Frontend setup and workspaces](frontend/README.md)
 - [Interface design and browser checks](docs/ui-ux.md)

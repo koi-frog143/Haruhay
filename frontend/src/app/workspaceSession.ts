@@ -18,26 +18,17 @@ export type WorkspaceSession = {
   payments: Payment[]; collections: Collections | null; paymentError: string
 }
 let session: WorkspaceSession | null = null
-let sampleMode = false
 let sessionGeneration = 0
 let billingGeneration = 0
-export function isSampleWorkspace() {
-  try { sampleMode = sessionStorage.getItem('haruhay-ui-mode') === 'sample' } catch { /* Keep the current mode if storage is unavailable. */ }
-  return sampleMode
-}
-export function isLiveWorkspace() { return !isSampleWorkspace() }
-export function getWorkspaceSession() { return isLiveWorkspace() ? session : null }
+export function getWorkspaceSession() { return session }
 export function hasActiveStay(applications: Admission[]) { return applications.some(a => a.tenancy_status === 'ACTIVE') }
 export function hasEndedStay(applications: Admission[]) { return applications.some(a => a.tenancy_status === 'ENDED') }
 export function hasPendingApplication(applications: Admission[]) {
   return applications.some(a => ['AWAITING_EMAIL', 'PENDING_APPROVAL', 'CORRECTIONS_REQUESTED'].includes(a.status))
 }
-export function workspaceStorageKey(key: string) { return isSampleWorkspace() ? key : 'haruhay-live-ui-v1:' + (session?.account.id || 'guest') + ':' + key }
-export function setWorkspaceMode(mode: 'live' | 'sample') {
-  sampleMode = mode === 'sample'
-  try { sessionStorage.setItem('haruhay-ui-mode', mode) } catch { /* Backend login still works without browser-local storage. */ }
-  if (mode === 'sample') { sessionGeneration++; clearVisitorRecords(); session = null }
-  window.dispatchEvent(new CustomEvent('haruhay-workspace-changed',{detail:{accountId:mode==='live'?session?.account.id||null:null}}))
+export function workspaceStorageKey(key: string) { return 'haruhay-live-ui-v1:' + (session?.account.id || 'guest') + ':' + key }
+function notifyWorkspaceChanged() {
+  window.dispatchEvent(new CustomEvent('haruhay-workspace-changed', { detail: { accountId: session?.account.id ?? null } }))
 }
 export async function loadWorkspaceSession(account?: Account) {
   const version = ++sessionGeneration
@@ -68,12 +59,12 @@ export async function loadWorkspaceSession(account?: Account) {
   if (version !== sessionGeneration) return next
   if (session?.account.id !== identity.id || (!activeStay && !owner && !staff)) clearVisitorRecords()
   session = next
-  setWorkspaceMode('live')
+  notifyWorkspaceChanged()
   await Promise.all([
     owner || activeStay ? loadVisitorRecords().catch(() => null) : Promise.resolve(),
     owner || identity.role === 'TECHNICIAN' || activeStay ? refreshMaintenance() : Promise.resolve(),
   ])
-  if (version === sessionGeneration) window.dispatchEvent(new Event('haruhay-preview-updated'))
+  if (version === sessionGeneration) window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
   return session
 }
 export async function refreshPaymentRecords() {
@@ -90,12 +81,12 @@ export async function refreshPaymentRecords() {
     ])
     if (version === sessionGeneration && request === billingGeneration && session?.account.id === workspace.account.id) {
       session = { ...session, bills, payments, collections, paymentError: '' }
-      window.dispatchEvent(new Event('haruhay-preview-updated'))
+      window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
     }
   } catch (error) {
     if (version === sessionGeneration && request === billingGeneration && session?.account.id === workspace.account.id) {
       session = { ...session, paymentError: 'Some billing records could not be refreshed. Try again.' }
-      window.dispatchEvent(new Event('haruhay-preview-updated'))
+      window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
     }
     throw error
   }
@@ -110,12 +101,12 @@ export function clearWorkspaceSession() {
   sessionGeneration++
   clearVisitorRecords()
   session = null
-  setWorkspaceMode('live')
+  notifyWorkspaceChanged()
 }
 export function workspaceResident() {
   const account = session?.account
   const stay = session?.applications.find(a => a.tenancy_status === 'ACTIVE') ?? session?.applications.find(a => a.tenancy_status === 'ENDED')
-  return { id: 'RES-0204', fullName: account?.full_name || '', email: account?.email || '', mobile: account?.contact || '',
+  return { id: account?.id ?? '', fullName: account?.full_name || '', email: account?.email || '', mobile: account?.contact || '',
     property: stay?.property_name || '', room: stay?.room_label || '', moveIn: stay?.tenancy_started_at?.slice(0, 10) || '', status: stay?.tenancy_status === 'ACTIVE' ? 'Active' as const : 'Inactive' as const,
     verified: account?.email_verified || false, paymentReminders: true, maintenanceUpdates: true, communityAnnouncements: true }
 }
@@ -126,19 +117,4 @@ export function workspaceResidents() {
     ...workspaceResident(), id: a.id, fullName: a.full_name, email: a.email, mobile: a.contact,
     property: a.property_name, room: a.room_label || '', moveIn: a.tenancy_started_at?.slice(0, 10) || '', status: a.tenancy_status === 'ACTIVE' ? 'Active' as const : 'Inactive' as const, verified: a.email_verified,
   }))
-}
-export function liveFallback<T>(key: string, fallback: T): T {
-  if (!isLiveWorkspace()) return fallback
-  let value: unknown = fallback
-  if (key === 'haruhay-residents-v1') value = workspaceResidents()
-  else if (key === 'haruhay-visitors-v1') value = { requests: [], visits: [] }
-  else if (key === 'haruhay-property-settings') {
-    const settings = fallback as Record<string, unknown>
-    value = { ...settings,
-      property: { name: session?.properties[0]?.name || session?.applications[0]?.property_name || '', contact: session?.account.role === 'OWNER' ? session.account.contact : '', rooms: session?.rooms.map(r => r.label) || [], amenities: '', rules: '' },
-      billing: { period: new Date().toISOString().slice(0, 7), rent: 0, utilities: 0, dueDay: 1, graceDays: 0 },
-      staff: session?.account.role === 'OWNER' ? [{ id: session.account.id, name: session.account.full_name, role: 'Administrator', active: true, permissions: ['Residents', 'Visitors', 'Maintenance', 'Holding station', 'Billing', 'Announcements', 'Settings'] }] : [],
-    }
-  } else if (Array.isArray(fallback)) value = []
-  return value as T
 }

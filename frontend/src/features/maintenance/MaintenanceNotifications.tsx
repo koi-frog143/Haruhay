@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { usePreviewData } from '../../shared/previewStore'
+import { useWorkspaceData } from '../../shared/workspaceStore'
 import { maintenanceError, maintenanceSnapshot, readMaintenanceNotice, refreshMaintenance, ticketPath } from './maintenanceApi'
 import type { MaintenanceRole } from './maintenanceApi'
 
 export default function MaintenanceNotifications({ role, onNavigate }: { role: MaintenanceRole; onNavigate: () => void }) {
-  const { notices, error: loadingError } = usePreviewData(maintenanceSnapshot)
+  const { notices, error: loadingError } = useWorkspaceData(maintenanceSnapshot)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => { void refreshMaintenance() }, [])

@@ -41,7 +41,7 @@ export default function ResidentDialog({ title, eyebrow, onClose, children, foot
       })
     }
   }, [])
-  const note = footerNote ?? 'Changes here are saved in this browser session.'
+  const note = footerNote
   const dirty = () => hasUnsavedChanges ?? editedForms.current.size > 0
   function markEdited(target: EventTarget) {
     const form = target instanceof HTMLElement ? target.closest('form') : null

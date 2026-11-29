@@ -1,6 +1,6 @@
 # Visitor QR passes and logbook
 
-Visitor requests, approvals, passes, visits, movements and audit events are now database-backed in live workspaces. Sample previews still use their original isolated fixtures. Resident entry/exit credentials remain deferred.
+Visitor requests, approvals, passes, visits, movements, and audit events use saved property records. Resident entry and exit use the separate staff-confirmed access history.
 
 ## Run and use locally
 

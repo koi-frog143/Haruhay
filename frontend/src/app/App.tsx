@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import AuthPreview from '../features/auth/AuthPreview'
-import type { AuthScreen } from '../features/auth/AuthShared'
 import BillingPayments from '../features/billing/BillingPayments'
 import LandingPage from '../features/landing/LandingPage'
-import CreateMaintenanceTicket from '../features/maintenance/CreateMaintenanceTicket'
-import MaintenanceTicketDetails from '../features/maintenance/MaintenanceTicketDetails'
-import MaintenanceTickets from '../features/maintenance/MaintenanceTickets'
-import PaymentHistory from '../features/billing/PaymentHistory'
+import LivePaymentHistory from '../features/billing/LivePaymentHistory'
 import PaymentReceipt from '../features/billing/PaymentReceipt'
 import ResidentDashboard from '../features/resident/ResidentDashboard'
-import VisitorLogbook from '../features/visitors/VisitorLogbook'
 import ResidentProfile from '../features/resident/ResidentProfile'
 import HoldingStation from '../features/holding/HoldingStation'
-import RegisterVisitor from '../features/visitors/RegisterVisitor'
 import AccessHistory from '../features/access/AccessHistory'
 import CommunityBoard from '../features/announcements/CommunityBoard'
 import AdminApp from '../features/owner/AdminApp'
@@ -24,17 +17,19 @@ import type { WorkspaceKind } from './WorkspaceGate'
 import { VerifySignInEmail } from '../features/resident/ResidentTenancy'
 import LiveLogbook from '../features/visitors/LiveLogbook'
 import LiveMaintenance from '../features/maintenance/LiveMaintenance'
-import { isLiveWorkspace } from './workspaceSession'
 
 import GuestVisitorPass from '../features/visitors/GuestVisitorPass'
 
-type Route = AuthScreen | 'guard' | 'account' | 'admin' | 'home' | 'resident-dashboard' | 'resident-logbook' | 'resident-register-visitor' | 'resident-access-history' | 'resident-community' | 'resident-maintenance' | 'resident-maintenance-new' | 'resident-maintenance-detail' | 'resident-payments' | 'resident-payment-history' | 'resident-profile' | 'resident-holding' | 'desk-holding'
+type Route = 'guard' | 'account' | 'admin' | 'home' | 'resident-dashboard' | 'resident-logbook' | 'resident-register-visitor' | 'resident-access-history' | 'resident-community' | 'resident-maintenance' | 'resident-maintenance-new' | 'resident-maintenance-detail' | 'resident-payments' | 'resident-payment-history' | 'resident-profile' | 'resident-holding' | 'desk-holding'
+const retiredAuthRoutes = new Map([
+  ['#/preview/login', '#/login'],
+  ['#/preview/register', '#/register'],
+  ['#/preview/forgot-password', '#/forgot-password'],
+])
 function currentScreen(): Route {
   const route = window.location.hash.replace('#', '')
   if (route === '/guard/logbook') return 'guard'
   if (route.split('?')[0] === '/login' || route === '/register') return 'account'
-  if (route === '/preview/login') return 'login'
-  if (route === '/preview/register') return 'register'
   if (route === '/account' || route.startsWith('/account/')) return 'account'
   if (route === '/admin' || route.startsWith('/admin/')) return 'admin'
   if (route === '/resident/holding-station') return 'resident-holding'
@@ -43,26 +38,27 @@ function currentScreen(): Route {
   if (route === '/resident/logbook/register') return 'resident-register-visitor'
   if (route === '/resident/logbook/access-history') return 'resident-access-history'
   if (route === '/resident/community' || route.startsWith('/resident/community/')) return 'resident-community'
-  return route === '/register' ? 'register'
-    : route === '/preview/forgot-password' ? 'reset'
-      : route === '/login' ? 'login'
-        : route === '/resident/dashboard' ? 'resident-dashboard'
-          : route === '/resident/logbook' ? 'resident-logbook'
-            : route === '/resident/maintenance' ? 'resident-maintenance'
-              : route === '/resident/maintenance/new' ? 'resident-maintenance-new'
-                : route.startsWith('/resident/maintenance/') ? 'resident-maintenance-detail'
-                  : route === '/resident/payments/history' ? 'resident-payment-history'
-                    : route === '/resident/payments' ? 'resident-payments'
-          : 'home'
+  if (route === '/resident/dashboard') return 'resident-dashboard'
+  if (route === '/resident/logbook') return 'resident-logbook'
+  if (route === '/resident/maintenance') return 'resident-maintenance'
+  if (route === '/resident/maintenance/new') return 'resident-maintenance-new'
+  if (route.startsWith('/resident/maintenance/')) return 'resident-maintenance-detail'
+  if (route === '/resident/payments/history') return 'resident-payment-history'
+  if (route === '/resident/payments') return 'resident-payments'
+  return 'home'
 }
 export default function App() {
   const [routeHash, setRouteHash] = useState(() => window.location.hash)
   const screen = currentScreen()
+  const redirect = retiredAuthRoutes.get(routeHash)
   useEffect(() => {
     const onHashChange = () => setRouteHash(window.location.hash)
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+  useEffect(() => {
+    if (redirect) window.location.replace(redirect)
+  }, [redirect])
   useEffect(() => {
     if (screen !== 'home' || !['#haruhay-way', '#features', '#community'].includes(window.location.hash)) window.scrollTo(0, 0)
   }, [screen])
@@ -70,7 +66,8 @@ export default function App() {
   const idAfter = (prefix: string) => {
     try { return decodeURIComponent(routeHash.slice(prefix.length)) } catch { return '' }
   }
-  if (routeHash.startsWith('#/resident/payments/receipt/') && isLiveWorkspace()) {
+  if (redirect) return null
+  if (routeHash.startsWith('#/resident/payments/receipt/')) {
     return guard(<PaymentReceipt role="resident" id={idAfter('#/resident/payments/receipt/')} />, 'resident-billing')
   }
   if (routeHash === '#/technician/jobs' || routeHash.startsWith('#/technician/jobs/')) {
@@ -87,18 +84,17 @@ export default function App() {
   if (routeHash.split('?')[0] === '#/account/verify-email-change') return <VerifySignInEmail key={routeHash} />
   if (screen === 'account') return ['/account/status', '/account/property', '/account/activate'].includes(window.location.hash.split('?')[0].slice(1)) ? guard(<RegistrationFlow key={routeHash} />, 'account') : <RegistrationFlow key={routeHash} />
   if (screen === 'resident-holding') return guard(<HoldingStation key='resident' />, 'resident')
-  if (screen === 'desk-holding') return <HoldingStation key='desk' desk />
+  if (screen === 'desk-holding') return guard(<HoldingStation key='desk' admin />, 'admin')
   if (screen === 'resident-profile') return guard(<ResidentProfile />, 'resident')
-  if (screen === 'home') return <LandingPage />
   if (screen === 'resident-dashboard') return guard(<ResidentDashboard />, 'resident')
-  if (screen === 'resident-logbook') return guard(<VisitorLogbook />, 'resident')
-  if (screen === 'resident-register-visitor') return guard(<RegisterVisitor />, 'resident')
+  if (screen === 'resident-logbook') return guard(<LiveLogbook />, 'resident')
+  if (screen === 'resident-register-visitor') return guard(<LiveLogbook register />, 'resident')
   if (screen === 'resident-access-history') return guard(<AccessHistory />, 'resident')
   if (screen === 'resident-community') return guard(<CommunityBoard announcementId={routeHash.startsWith('#/resident/community/') ? idAfter('#/resident/community/') : undefined} />, 'resident')
-  if (screen === 'resident-maintenance') return guard(isLiveWorkspace() ? <LiveMaintenance role="resident" /> : <MaintenanceTickets />, 'resident')
-  if (screen === 'resident-maintenance-new') return guard(isLiveWorkspace() ? <LiveMaintenance role="resident" report /> : <CreateMaintenanceTicket />, 'resident')
-  if (screen === 'resident-maintenance-detail') return guard(isLiveWorkspace() ? <LiveMaintenance role="resident" id={idAfter('#/resident/maintenance/')} /> : <MaintenanceTicketDetails key={routeHash} />, 'resident')
+  if (screen === 'resident-maintenance') return guard(<LiveMaintenance role="resident" />, 'resident')
+  if (screen === 'resident-maintenance-new') return guard(<LiveMaintenance role="resident" report />, 'resident')
+  if (screen === 'resident-maintenance-detail') return guard(<LiveMaintenance role="resident" id={idAfter('#/resident/maintenance/')} />, 'resident')
   if (screen === 'resident-payments') return guard(<BillingPayments />, 'resident-billing')
-  if (screen === 'resident-payment-history') return guard(<PaymentHistory />, 'resident-billing')
-  return <AuthPreview screen={screen} />
+  if (screen === 'resident-payment-history') return guard(<LivePaymentHistory />, 'resident-billing')
+  return <LandingPage />
 }

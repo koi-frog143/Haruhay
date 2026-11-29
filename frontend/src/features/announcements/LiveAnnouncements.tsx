@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AdminLayout from '../owner/AdminLayout'
 import { AdminHeading, AdminStatus } from '../owner/AdminUI'
-import { AnnouncementFields } from '../owner/AdminOperationsDialogs'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { announcementDate, categories, loadOwnerNotices, noticeStatuses, ownerAnnouncements, useNoticeList } from './announcementApi'
 import type { NoticeContent, OwnerNotice } from './announcementApi'
@@ -134,7 +133,12 @@ function LiveEditor({ properties, notice, onClose, onSaved }: {
             <option value="" disabled>Choose a property</option>
             {properties.map(property => <option key={property.id} value={property.id}>{property.name}</option>)}
           </select></label>}
-        <AnnouncementFields announcement={fields} live />
+        <label>Title<input name="title" defaultValue={fields?.title} required maxLength={150} /></label>
+        <label>Category<select name="category" defaultValue={fields?.category ?? 'General notice'}>
+          {Object.values(categories).map(label => <option key={label}>{label}</option>)}
+        </select></label>
+        <label>Summary<textarea name="description" defaultValue={fields?.description} required maxLength={1000} /></label>
+        <label>Full message<textarea name="detail" defaultValue={fields?.detail} required maxLength={2000} /></label>
       </div>
       {error && <p className="admin-error" role="alert">{error}</p>}
       {published ? <button className="dialog-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>

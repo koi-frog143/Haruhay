@@ -109,7 +109,7 @@ The workspace uses the signed-in account identity and approved room assignment. 
 
 To test registration with the existing UI: sign in as owner, open Applications, register a separate resident through Create an account, verify that email once, approve the room in Applications, then sign in as the resident. All original resident tabs remain available after approval. The owner account, property and rooms were preserved when local test registrations were reset. A database backup and the old local delivery files were archived under backend .local/backups before reset.
 
-Explicit sample fixtures remain available through #/preview/login for design/interaction regression checks. Sample storage is separate from the actual-account workspace, and none of its dummy identities or records are imported into a registered account. The canonical #/login and #/register use real account authentication.
+Use `#/login` and `#/register` for account authentication. Old preview bookmarks open the corresponding live forms. Run browser tests with the disposable database or mocked API checks in the [test guide](../README.md#browser-checks).
 
 ## States and security
 
@@ -172,12 +172,10 @@ Browser checks use the existing Chrome DevTools helper on port 9227. Run sequent
 node tests/browser/registration/check-onboarding-ui.mjs
 node tests/browser/registration/check-live-workspaces-ui.mjs
 node tests/browser/registration/check-application-status-ui.mjs
-node tests/browser/preview/check-admin-ui.mjs
-node tests/browser/preview/check-resident-ui.mjs
-node tests/browser/preview/check-signup-email-ui.mjs
+node tests/browser/mocked/check-signup-email-ui.mjs
 ~~~
 
-The onboarding suite requires a fresh disposable dev database, with DEV_OWNER_EMAIL=owner@onboarding.test, DEV_OWNER_NAME=Browser Owner, a DEV_OWNER_PASSWORD also set in the test shell, and HARUHAY_LOCAL_MAIL_DIR=target/onboarding-mail. Set SPRING_DATASOURCE_URL to a fresh H2 file under target; do not use your normal local account database. UI_OWNER_EMAIL and UI_MAIL_DIR override the defaults. It creates its own real-form fixtures and active tenancy. Run the live-workspaces suite immediately afterward against that same disposable database. It checks the complete original navigation, actual account identity, empty module data, desktop/narrow pages and backend sign-out. Admin/resident preview suites explicitly select sample mode in their isolated browser tabs; the signup-email suite mocks delivery and creates no backend records.
+The onboarding suite requires a fresh disposable dev database, with DEV_OWNER_EMAIL=owner@onboarding.test, DEV_OWNER_NAME=Browser Owner, a DEV_OWNER_PASSWORD also set in the test shell, and HARUHAY_LOCAL_MAIL_DIR=target/onboarding-mail. Set SPRING_DATASOURCE_URL to a fresh H2 file under target. UI_OWNER_EMAIL and UI_MAIL_DIR override the defaults. The suite creates test applicants through the live form and an active tenancy through owner approval. Run the live-workspaces suite immediately afterward against the same disposable database. It checks navigation, account identity, empty activity, desktop and phone pages, and sign-out. The signup-email suite mocks delivery in an isolated tab.
 
 Screenshots/results are ignored under frontend/.ui-verification/onboarding. Browser checks cover signup, one email verification, corrections, immediate access after owner approval, duplicate-account prevention, rejection before approval, keyboard navigation and responsive layouts. Backend tests additionally cover concurrent approvals, notification failure, existing-account reuse and migration of previously approved accounts without a second code.
 

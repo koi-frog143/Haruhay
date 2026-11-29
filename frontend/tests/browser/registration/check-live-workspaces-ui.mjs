@@ -42,9 +42,9 @@ try {
       await screenshot(width+'-resident-'+page.replaceAll('/','-'))
     })
   }
-  await check('Sample records and account-local UI state remain separate',async()=>{
+  await check('New residents see empty activity until live records are saved',async()=>{
     await navigate('/resident/dashboard')
-    const data=await evaluate('(async()=>{const m=await import("/src/features/resident/residentData.ts");const t=await import("/src/features/maintenance/maintenanceData.ts");const h=await import("/src/features/holding/holdingData.ts");return {payments:m.getResidentPayments(),visitors:m.getVisitorEntries(),access:m.accessRecords,tickets:t.getMaintenanceTickets(),packages:h.getHoldingState().items,balance:m.getBillingSummary().balance}})()')
+    const data=await evaluate('(async()=>{const m=await import("/src/features/resident/residentData.ts");const t=await import("/src/features/maintenance/maintenanceData.ts");const h=await import("/src/features/holding/holdingData.ts");const response=await fetch("/api/resident/access-history");if(!response.ok)throw Error("Access history "+response.status);return {payments:m.getResidentPayments(),visitors:m.getVisitorEntries(),access:await response.json(),tickets:t.getMaintenanceTickets(),packages:h.getHoldingState().items,balance:m.getBillingSummary().balance}})()')
     assert.equal(data.balance,0)
     for(const key of ['payments','visitors','access','tickets','packages'])assert.equal(data[key].length,0)
   })

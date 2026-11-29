@@ -3,14 +3,14 @@ import ResidentLayout from '../resident/ResidentLayout'
 import { AdminStatus, AdminTable } from '../owner/AdminUI'
 import ResidentDialog from '../../shared/ResidentDialog'
 import ReportPaymentDialog from './ReportPaymentDialog'
-import { downloadCsv, usePreviewData } from '../../shared/previewStore'
+import { downloadCsv, useWorkspaceData } from '../../shared/workspaceStore'
 import { getWorkspaceSession, refreshPaymentRecords } from '../../app/workspaceSession'
 import { money, periodLabel } from './billingData'
 import { paymentDateLabel, paymentMethod, paymentStatus, proofLink, receiptLink, receiptNumber } from './paymentApi'
 import type { Payment } from './paymentApi'
 
 export default function LivePaymentHistory() {
-  const workspace = usePreviewData(getWorkspaceSession)
+  const workspace = useWorkspaceData(getWorkspaceSession)
   const records = workspace?.payments ?? []
   const [filter, setFilter] = useState<Payment['status'] | ''>('')
   const [notice, setNotice] = useState('')

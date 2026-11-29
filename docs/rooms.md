@@ -62,7 +62,7 @@ Browser checks: start an isolated backend with DEV_OWNER_EMAIL=owner@onboarding.
 node tests/browser/registration/check-onboarding-ui.mjs
 node tests/browser/registration/check-room-flow-ui.mjs
 node tests/browser/registration/check-live-workspaces-ui.mjs
-node tests/browser/preview/check-signup-email-ui.mjs
+node tests/browser/mocked/check-signup-email-ui.mjs
 ```
 
 The normal local database was backed up and test applicants/registrations reset after implementation, preserving the owner, properties and rooms. Backups are under backend `.local/backups`. Existing credentials are unchanged.

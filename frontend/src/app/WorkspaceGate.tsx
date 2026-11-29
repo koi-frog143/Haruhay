@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError } from '../features/auth/registrationApi'
-import { hasActiveStay, hasEndedStay, hasPendingApplication, isSampleWorkspace, loadWorkspaceSession } from './workspaceSession'
+import { hasActiveStay, hasEndedStay, hasPendingApplication, loadWorkspaceSession } from './workspaceSession'
 
 export type WorkspaceKind = 'account' | 'admin' | 'resident' | 'resident-billing' | 'guard' | 'technician'
 
 export default function WorkspaceGate({ kind, children }: { kind: WorkspaceKind; children: ReactNode }) {
-  const sample = isSampleWorkspace() && kind !== 'account' && kind !== 'guard' && kind !== 'technician'
-  const [state, setState] = useState(sample ? 'ready' : 'loading')
+  const [state, setState] = useState('loading')
   const [error, setError] = useState('')
   useEffect(() => {
-    if (sample) return
     let active = true
     loadWorkspaceSession().then(s => {
       if (!active) return
@@ -40,7 +38,7 @@ export default function WorkspaceGate({ kind, children }: { kind: WorkspaceKind;
       } else { setError(e instanceof Error ? e.message : 'Could not load your account.'); setState('error') }
     })
     return () => { active = false }
-  }, [kind, sample])
+  }, [kind])
   if (state === 'loading') return <main className="onboarding-loading" role="status">Loading your workspace…</main>
   if (state === 'error') return <main className="registration-shell"><p role="alert">{error}</p><a href="#/login">Back to sign in</a></main>
   return children

@@ -24,7 +24,7 @@ export async function loadVisitorRecords(property?:string){
   const account=identity, version=++generation
   const data=await api<VisitorRecord[]>('/logbook/records'+(property?'?property='+encodeURIComponent(property):''))
   if(account!==identity||version!==generation)return null
-  snapshot=data;window.dispatchEvent(new Event('haruhay-preview-updated'));return data
+  snapshot=data;window.dispatchEvent(new Event('haruhay-workspace-data-updated'));return data
 }
 export function philippineTime(value:string|null){return value?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):'Not recorded'}
 export function philippineDate(value:string){

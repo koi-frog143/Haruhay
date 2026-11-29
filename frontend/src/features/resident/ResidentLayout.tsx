@@ -6,10 +6,7 @@ import { getResidentProfile, profileInitials } from './profileData'
 import ResidentTools from './ResidentTools'
 import LiveResidentSupport from '../support/LiveResidentSupport'
 import ResidentInbox from '../notifications/ResidentInbox'
-import { getNotifications } from './residentToolsData'
 import { api } from '../auth/registrationApi'
-import { getReadNotifications } from './residentData'
-import { usePreviewData } from '../../shared/previewStore'
 
 const asset = (name: string) => `./assets/dashboard/${name}`
 
@@ -60,11 +57,9 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
   const [search, setSearch] = useState('')
   const [tool, setTool] = useState<'search' | 'support' | 'services' | 'notifications' | null>(null)
-  const notifications = usePreviewData(getNotifications)
-  const readNotifications = usePreviewData(getReadNotifications)
   const [liveUnread, setLiveUnread] = useState<number | null>(null)
   const liveAccount = live?.account.id
-  const unread = live ? liveUnread ?? 0 : notifications.filter(item => !readNotifications.includes(item.id)).length
+  const unread = liveUnread ?? 0
   useEffect(() => {
     if (!liveAccount || limited) return
     let active = true
@@ -116,7 +111,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [])
 
-  function preview() {
+  function openServices() {
     setTool('services')
     setNavigationOpen(false)
     setOpenPanel(null)
@@ -163,7 +158,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
                 aria-current={item.label === activeSection ? 'page' : undefined}
                 onClick={() => setNavigationOpen(false)}
               >{content}</a>
-            : <button className={className} type="button" key={item.label} onClick={preview}>{content}</button>
+            : <button className={className} type="button" key={item.label} onClick={openServices}>{content}</button>
         })}
       </nav>
 
@@ -231,9 +226,9 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
       </header>
 
       <div className="ux-workspace-content" id="resident-main" tabIndex={-1}>{children}</div>
-      {!limited && tool && (live && tool === 'notifications'
+      {!limited && tool && (tool === 'notifications'
         ? <ResidentInbox onClose={() => setTool(null)} onUnreadChange={setLiveUnread} />
-        : live && tool === 'support' ? <LiveResidentSupport onClose={() => setTool(null)} />
+        : tool === 'support' ? <LiveResidentSupport onClose={() => setTool(null)} />
           : <ResidentTools mode={tool} initialQuery={search} onClose={() => setTool(null)} />)}
 
       <div className={'resident-status ux-toast ' + (notice ? 'is-visible' : '')} role="status" aria-live="polite">
