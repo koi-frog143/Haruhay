@@ -4,7 +4,7 @@ Visitor requests, approvals, passes, visits, movements and audit events are now 
 
 ## Run and use locally
 
-Follow [REGISTRATION.md](REGISTRATION.md) for credentials and backend startup. Flyway applies V7 and V8 automatically. The dev profile creates and reuses `.local/visitor-pass.key`.
+Follow the [registration guide](registration.md) for credentials and backend startup. Flyway applies V7 and V8 automatically. The dev profile creates and reuses `.local/visitor-pass.key`.
 
 From `haruhay-backend`:
 

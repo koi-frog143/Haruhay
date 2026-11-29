@@ -4,7 +4,7 @@ Haruhay records payments made outside the app. The owner verifies each report ag
 
 ## Try the flow
 
-1. Start the backend and frontend using [REGISTRATION.md](REGISTRATION.md). Sign in as an owner with a property and an approved resident whose room terms were accepted.
+1. Start the backend and frontend using the [registration guide](registration.md). Sign in as an owner with a property and an approved resident whose room terms were accepted.
 2. In **Billing & payments**, select **Post monthly bill**. The bill uses the accepted rent and fixed monthly charges.
 3. As the resident, open **Payments → Posted bills → Report a payment**. Enter the amount paid, date, method and reference. Attach an optional JPEG or PNG proof image up to 5 MB and 16 megapixels. Front desk payments use the reference the desk supplied.
 4. As the owner, open **Payment approvals → Review payment**. Confirm you checked the actual payment before approving. If you decline, enter a reason. The resident can submit corrected details from **Payment history**.

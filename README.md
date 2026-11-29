@@ -2,7 +2,7 @@
 
 Use this guide to test Haruhay from sign-up and owner approval through day-to-day resident, owner, guard, and technician workflows. Commands below use PowerShell and assume you start at the repository root unless a step specifies another directory.
 
-The Maven project lives directly in [`haruhay-backend/`](haruhay-backend). See the [registration guide](REGISTRATION.md#start-with-your-own-blank-owner-account) to start the backend and reuse an existing local database.
+The Maven project lives directly in [`haruhay-backend/`](haruhay-backend). See the [registration guide](docs/registration.md#start-with-your-own-blank-owner-account) to start the backend and reuse an existing local database.
 
 ## Test files
 
@@ -184,10 +184,10 @@ For a manual cross-role walkthrough, sign in as `owner@onboarding.test`, add and
 
 ## Feature reference
 
-- [Registration, approval, and local email](REGISTRATION.md)
-- [Room listings and agreements](ROOMS.md)
-- [Visitor QR passes and logbook](VISITOR-QR.md)
-- [Maintenance](MAINTENANCE.md)
-- [Payments and receipts](PAYMENTS.md)
+- [Registration, approval, and local email](docs/registration.md)
+- [Room listings and agreements](docs/rooms.md)
+- [Visitor QR passes and logbook](docs/visitor-qr.md)
+- [Maintenance](docs/maintenance.md)
+- [Payments and receipts](docs/payments.md)
 - [Frontend and sample workspaces](frontend/README.md)
-- [Interface design and browser checks](HARUHAY-UX.md)
+- [Interface design and browser checks](docs/ui-ux.md)

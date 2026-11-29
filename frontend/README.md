@@ -13,11 +13,11 @@ See the [Haruhay test guide](../README.md) for the full suite, disposable databa
 | Artwork maps and local media | The `*-artwork.json` files live with [auth](src/features/auth/auth-artwork.json), [landing](src/features/landing/landing-artwork.json), and [owner](src/features/owner/admin-artwork.json). The media they reference live in [`public/assets/`](public/assets). |
 | Project configuration | [`package.json`](package.json), [`package-lock.json`](package-lock.json), [`tsconfig.json`](tsconfig.json) and its referenced configs, [`vite.config.ts`](vite.config.ts), and [`eslint.config.js`](eslint.config.js) are at the frontend root. |
 
-Database-backed visitor requests, QR passes, property guard accounts and explicit check-in/out are documented in [VISITOR-QR.md](../VISITOR-QR.md), including local setup, permissions, scanner fallback and tests.
+The [visitor QR guide](../docs/visitor-qr.md) covers local setup, permissions, scanner fallback, and tests for visitor requests, passes, and check-in and checkout.
 
 React + TypeScript + Vite implementation of the Haruhay website, authentication previews, resident portal and administrator workspace from Figma.
 
-Canonical #/login and #/register now use the backend: signup, one email verification, and owner approval that immediately starts the tenancy. See [registration setup and API guide](../REGISTRATION.md) for blank owner setup, SMTP/local delivery, state transitions and tests. Owner and approved-resident sign-in open the full existing UI, starting with empty activity and the actual account identity. Sample previews are explicitly separate.
+Canonical #/login and #/register now use the backend: signup, one email verification, and owner approval that immediately starts the tenancy. See the [registration setup and API guide](../docs/registration.md) for blank owner setup, SMTP/local delivery, state transitions and tests. Owner and approved-resident sign-in open the full existing UI, starting with empty activity and the actual account identity. Sample previews are explicitly separate.
 
 ## Preview without a backend or database
 

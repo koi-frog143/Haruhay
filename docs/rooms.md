@@ -1,6 +1,6 @@
 # Room browsing and accepted agreements
 
-Start the backend using the existing `start-gmail.ps1` instructions in REGISTRATION.md, then run `npm.cmd run dev` from frontend. Restart the backend after updating so Flyway applies V4. Existing rooms start unpublished with unknown prices; no room or pricing fixtures are inserted into the normal development database.
+Start the backend using the `start-gmail.ps1` instructions in the [registration guide](registration.md#real-email-versus-local-development-delivery), then run `npm.cmd run dev` from frontend. Restart the backend after updating so Flyway applies V4. Existing rooms start unpublished with unknown prices; no room or pricing fixtures are inserted into the normal development database.
 
 ## Using the flow
 

@@ -1,6 +1,6 @@
 # Haruhay registration: signup, one email verification, owner approval
 
-Room browsing, owner-managed pricing, applicant room selection and versioned accepted agreements are documented in [ROOMS.md](ROOMS.md). New signup requests require roomId, roomVersion and acceptedTerms. Owners must publish real room details before applicants can choose a room. Revised offers require applicant acceptance before final owner approval.
+The [room listings guide](rooms.md) covers room browsing, owner-managed pricing, applicant room selection, and versioned accepted agreements. New signup requests require roomId, roomVersion and acceptedTerms. Owners must publish real room details before applicants can choose a room. Revised offers require applicant acceptance before final owner approval.
 
 ## The single registration flow
 
