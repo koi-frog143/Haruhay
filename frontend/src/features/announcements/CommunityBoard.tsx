@@ -1,31 +1,23 @@
 import { useEffect, useState } from 'react'
 import ResidentLayout from '../resident/ResidentLayout'
 import './CommunityBoard.css'
-import { getAnnouncements } from '../resident/residentData'
-import type { Announcement } from './announcementData'
-import { usePreviewData } from '../../shared/previewStore'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { announcementDate, announcementLink, categories, loadResidentNotices, residentAnnouncements, useNoticeList } from './announcementApi'
 import type { ResidentNoticeDetail } from './announcementApi'
 import { ApiError, api } from '../auth/registrationApi'
-import { getWorkspaceSession, isLiveWorkspace } from '../../app/workspaceSession'
+import { getWorkspaceSession } from '../../app/workspaceSession'
 
 const asset = (name: string) => `./assets/dashboard/${name}`
 const liveIcons = { GENERAL: 'billing-calendar.svg', MAINTENANCE: 'community-droplet.svg', COMMUNITY: 'community-heart-card.svg' }
-type BoardNotice = Pick<Announcement, 'id' | 'title' | 'description' | 'date' | 'icon' | 'category'> & { detail?: string; property?: string }
-
 export default function CommunityBoard({ announcementId }: { announcementId?: string }) {
-  const live = isLiveWorkspace()
-  const preview = usePreviewData(getAnnouncements)
-  const { rows, loading, error, refresh } = useNoticeList(loadResidentNotices, live)
+  const { rows, loading, error, refresh } = useNoticeList(loadResidentNotices)
   const showProperty = new Set(getWorkspaceSession()?.applications.filter(app => app.tenancy_status === 'ACTIVE').map(app => app.property_id)).size > 1
-  const announcements: BoardNotice[] = live ? rows.map(row => ({
+  const announcements = rows.map(row => ({
     id: row.id, title: row.title, description: row.summary, date: announcementDate(row.publishedAt),
     icon: liveIcons[row.category], category: categories[row.category], property: showProperty ? row.propertyName : undefined,
-  })) : preview
+  }))
   const [notice, setNotice] = useState('')
   const [allOpen, setAllOpen] = useState(false)
-  const [selected, setSelected] = useState<BoardNotice | null>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const matching = announcements.filter(item => (!category || item.category === category) &&
@@ -52,54 +44,51 @@ export default function CommunityBoard({ announcementId }: { announcementId?: st
 
       {loading && <p className="resident-pending-requests" role="status">Loading announcements…</p>}
       {error && <div className="resident-pending-requests" role="alert"><p>{error}</p><button className="admin-secondary" onClick={refresh}>Try again</button></div>}
-      {!loading && !error && (featured ? <section className={live ? 'community-featured live-featured' : 'community-featured'} aria-labelledby="community-featured-title">
+      {!loading && !error && (featured ? <section className="community-featured live-featured" aria-labelledby="community-featured-title">
         <span className="community-notice-badge">COMMUNITY NOTICE</span>
         <h2 id="community-featured-title">{featured.title}</h2>
         <p>{featured.description}</p>
         <small>{featured.date} · {featured.property ?? 'Management'}</small>
         <img src={asset('community-heart-featured.svg')} width="62" height="62" alt="" />
-        {live && <a className="admin-secondary" href={announcementLink(featured.id)}>Read announcement</a>}
+        <a className="admin-secondary" href={announcementLink(featured.id)}>Read announcement</a>
       </section> : <p className="resident-pending-requests">No published announcements yet.</p>)}
 
-      {(!live || (!loading && !error && announcements.length > 0)) && <section className="community-recent" aria-labelledby="community-recent-title">
+      {!loading && !error && announcements.length > 0 && <section className="community-recent" aria-labelledby="community-recent-title">
         <div className="community-section-heading">
           <h2 id="community-recent-title">Recent announcements</h2>
           <button type="button" onClick={() => { setQuery(''); setCategory(''); setAllOpen(true) }}>View all <span aria-hidden="true">→</span></button>
         </div>
 
         <div className="community-card-grid">
-          {announcements.slice(1, live ? 4 : undefined).map(announcement => {
+          {announcements.slice(1, 4).map(announcement => {
             const content = <>
               <span className="community-card-icon"><img src={asset(announcement.icon)} width="26" height="26" alt="" /></span>
               <h3>{announcement.title}</h3>
               <p>{announcement.description}</p>
-              {live && <small>{announcement.category} · {announcement.property ? announcement.property + ' · ' : ''}{announcement.date}</small>}
+              <small>{announcement.category} · {announcement.property ? announcement.property + ' · ' : ''}{announcement.date}</small>
             </>
-            return live
-              ? <a href={announcementLink(announcement.id)} className="community-card community-card-open live-community-card" key={announcement.id}>{content}</a>
-              : <button type="button" className="community-card community-card-open" key={announcement.id} onClick={() => setSelected(announcement)}>{content}</button>
+            return <a href={announcementLink(announcement.id)} className="community-card community-card-open live-community-card" key={announcement.id}>{content}</a>
           })}
         </div>
       </section>}
-      {!live && <p className="resident-preview-label">Local preview · management announcements</p>}
+
     </div>
-    {allOpen && <ResidentDialog title="Community announcements" eyebrow="HOME TOGETHER" footerNote={live ? '' : undefined} onClose={() => setAllOpen(false)}>
+    {allOpen && <ResidentDialog title="Community announcements" eyebrow="HOME TOGETHER" onClose={() => setAllOpen(false)}>
       <div className="dialog-body">
         <label>Find an announcement<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        {live && <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>
+        <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>
           <option value="">All categories</option>{Object.values(categories).map(value => <option key={value}>{value}</option>)}
-        </select></label>}
+        </select></label>
         <p role="status">{matching.length} {matching.length === 1 ? 'announcement' : 'announcements'}</p>
         <ul className="dialog-list">{matching.map(item => <li key={item.id}>
-          <strong>{live ? <a href={announcementLink(item.id)}>{item.title}</a> : item.title}</strong>
-          <small>{item.date} · {item.property ?? (live ? item.category : 'Management')}</small>
-          <p>{item.description}</p>{!live && <p>{item.detail}</p>}
+          <strong><a href={announcementLink(item.id)}>{item.title}</a></strong>
+          <small>{item.date} · {item.property ?? item.category}</small>
+          <p>{item.description}</p>
         </li>)}</ul>
         {!matching.length && <p>No announcements match your search.</p>}
       </div>
     </ResidentDialog>}
-    {selected && <ResidentDialog title={selected.title} eyebrow="COMMUNITY NOTICE" onClose={() => setSelected(null)}><div className="dialog-body"><p>{selected.description}</p><p>{selected.detail}</p><small>{selected.date} · Management · Sample notice</small></div><button className="dialog-primary" onClick={() => setSelected(null)}>Done</button></ResidentDialog>}
-    {live && announcementId !== undefined && <LiveAnnouncementDetail id={announcementId} />}
+    {announcementId !== undefined && <LiveAnnouncementDetail id={announcementId} />}
   </ResidentLayout>
 }
 

@@ -8,7 +8,7 @@ import LiveMaintenanceDetail from './LiveMaintenanceDetail'
 import MaintenanceReport from './MaintenanceReport'
 import MaintenanceNotifications from './MaintenanceNotifications'
 import PropertyStaffRoster from '../settings/PropertyStaffRoster'
-import { downloadCsv, usePreviewData } from '../../shared/previewStore'
+import { downloadCsv, useWorkspaceData } from '../../shared/workspaceStore'
 import { getWorkspaceSession, signOutWorkspace } from '../../app/workspaceSession'
 import { philippineTime } from '../visitors/visitorApi'
 import { isArchived, maintenanceError, maintenancePriority, maintenanceSnapshot, maintenanceStatus, refreshMaintenance, ticketPath, ticketTitle } from './maintenanceApi'
@@ -44,7 +44,7 @@ export default function LiveMaintenance({ role, id, report }: { role: Maintenanc
 
 function TechnicianFrame({ children, notice, setNotice }: { children: ReactNode; notice: string; setNotice: (message: string) => void }) {
   const [notifications, setNotifications] = useState(false)
-  const { notices } = usePreviewData(maintenanceSnapshot)
+  const { notices } = useWorkspaceData(maintenanceSnapshot)
   const unread = notices.filter(notice => !notice.read_at).length
   const name = getWorkspaceSession()?.account.full_name
   useEffect(() => { document.title = 'Maintenance jobs | Haruhay' }, [])
@@ -67,7 +67,7 @@ function TechnicianFrame({ children, notice, setNotice }: { children: ReactNode;
 }
 
 function TicketList({ role }: { role: MaintenanceRole }) {
-  const { tickets, error } = usePreviewData(maintenanceSnapshot)
+  const { tickets, error } = useWorkspaceData(maintenanceSnapshot)
   const owner = role === 'owner'
   const technician = role === 'technician'
   const [filter, setFilter] = useState(owner ? 'Needs assignment' : technician ? 'All' : 'Active')

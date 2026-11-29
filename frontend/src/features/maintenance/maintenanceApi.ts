@@ -34,7 +34,7 @@ export function maintenanceSnapshot() { return snapshot }
 
 function publish(value: Snapshot) {
   snapshot = value
-  window.dispatchEvent(new Event('haruhay-preview-updated'))
+  window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
 }
 if (typeof window !== 'undefined') {
   const onAccountChange = (event: Event) => {

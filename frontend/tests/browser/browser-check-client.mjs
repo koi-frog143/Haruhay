@@ -46,7 +46,11 @@ export async function browserChecks(folder = 'admin') {
   async function key(key, code, virtual, modifiers = 0) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: virtual, nativeVirtualKeyCode: virtual, modifiers }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: virtual, nativeVirtualKeyCode: virtual, modifiers }); await pause(60) }
   async function escape() { await key('Escape', 'Escape', 27); await pause() }
   async function tab(shift = false) { await key('Tab', 'Tab', 9, shift ? 8 : 0) }
-  async function screenshot(name) { const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); await writeFile(path.join(output, `${name}.png`), Buffer.from(data, 'base64')) }
+  async function screenshot(name) {
+    if (process.env.UI_SKIP_SCREENSHOTS === '1') return
+    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
+    await writeFile(path.join(output, `${name}.png`), Buffer.from(data, 'base64'))
+  }
   async function viewport(width, height = width > 700 ? 900 : 844) { await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await pause() }
   async function check(name, run) { await run(); checks.push(name); console.log('PASS ' + name) }
   async function download(filename) { for (let i = 0; i < 40; i++) { if ((await readdir(downloads)).includes(filename)) return readFile(path.join(downloads, filename), 'utf8'); await pause(100) } throw new Error('Missing download: ' + filename) }

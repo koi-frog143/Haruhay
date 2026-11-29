@@ -4,13 +4,13 @@ import { AdminHeading, AdminIcon, AdminStatus, AdminTable } from '../owner/Admin
 import ResidentDialog from '../../shared/ResidentDialog'
 import { money, periodLabel } from './billingData'
 import { getWorkspaceSession, refreshPaymentRecords } from '../../app/workspaceSession'
-import { usePreviewData } from '../../shared/previewStore'
+import { useWorkspaceData } from '../../shared/workspaceStore'
 import { api, ApiError } from '../auth/registrationApi'
 import { paymentDateLabel, paymentMethod, paymentPath, paymentStatus, proofLink, receiptLink, receiptNumber } from './paymentApi'
 import type { Payment } from './paymentApi'
 
 export default function LivePaymentApprovals({ residentId }: { residentId: string }) {
-  const workspace = usePreviewData(getWorkspaceSession)
+  const workspace = useWorkspaceData(getWorkspaceSession)
   const records = (workspace?.payments ?? []).filter(record => !residentId || record.application_id === residentId)
   const [filter, setFilter] = useState<Payment['status'] | ''>(residentId ? '' : 'PENDING')
   const [query, setQuery] = useState('')

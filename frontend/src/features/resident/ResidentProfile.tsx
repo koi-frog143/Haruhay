@@ -1,5 +1,5 @@
 import { ConfirmedAgreement } from '../rooms/RoomFlow'
-import { isLiveWorkspace, loadWorkspaceSession } from '../../app/workspaceSession'
+import { loadWorkspaceSession } from '../../app/workspaceSession'
 import { api } from '../auth/registrationApi'
 import type { Account, Delivery } from '../auth/registrationApi'
 import { ResidentTransferOffers } from './ResidentTenancy'
@@ -8,33 +8,21 @@ import ResidentPreferencesDialog from '../notifications/ResidentPreferencesDialo
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import ResidentLayout from './ResidentLayout'
-import { getResidentProfile, profileInitials, saveResidentProfile } from './profileData'
+import { getResidentProfile, profileInitials } from './profileData'
 import './ResidentProfile.css'
 import { getCurrentResident } from '../owner/residentsData'
-import { getSettings } from '../settings/settingsData'
-import { usePreviewData } from '../../shared/previewStore'
-
-type DialogMode = 'edit' | 'preferences'
-
-const preferences = [
-  { key: 'paymentReminders', title: 'Payment reminders', description: 'Upcoming rent and utility due dates.' },
-  { key: 'maintenanceUpdates', title: 'Maintenance updates', description: 'Progress and comments on your requests.' },
-  { key: 'communityAnnouncements', title: 'Community announcements', description: 'House notices and community events.' },
-] as const
+import { useWorkspaceData } from '../../shared/workspaceStore'
 
 export default function ResidentProfile() {
   const [profile, setProfile] = useState(getResidentProfile)
-  const resident = usePreviewData(getCurrentResident)
-  const settings = usePreviewData(getSettings)
+  const resident = useWorkspaceData(getCurrentResident)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [mode, setMode] = useState<DialogMode>('edit')
   const [busy, setBusy] = useState(false)
   const [changeEmail, setChangeEmail] = useState(false)
   const [livePreferences, setLivePreferences] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const form = useRef<HTMLFormElement>(null)
-  const live = isLiveWorkspace()
 
   useEffect(() => {
     document.title = 'My profile | Haruhay'
@@ -43,8 +31,7 @@ export default function ResidentProfile() {
     return () => window.removeEventListener('haruhay-profile-updated', update)
   }, [])
 
-  function openDialog(nextMode: DialogMode) {
-    setMode(nextMode)
+  function openDialog() {
     setError('')
     // Reset unsaved edits each time the native dialog opens.
     form.current?.reset()
@@ -61,42 +48,31 @@ export default function ResidentProfile() {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const updated = mode === 'edit' ? {
-      ...profile,
-      fullName: String(data.get('fullName') ?? '').trim(),
-      email: live ? profile.email : String(data.get('email') ?? '').trim(),
-      mobile: String(data.get('mobile') ?? '').trim(),
-    } : {
-      ...profile,
-      paymentReminders: data.has('paymentReminders'),
-      maintenanceUpdates: data.has('maintenanceUpdates'),
-      communityAnnouncements: data.has('communityAnnouncements'),
-    }
-    if (mode === 'edit' && !updated.fullName) {
+    const fullName = String(data.get('fullName') ?? '').trim()
+    const mobile = String(data.get('mobile') ?? '').trim()
+    if (!fullName) {
       setError('Please enter your full name.')
       event.currentTarget.querySelector<HTMLInputElement>('[name="fullName"]')?.focus()
       return
     }
-    if (mode === 'edit' && !/^\+?[\d\s()-]{7,25}$/u.test(updated.mobile)) {
+    if (!/^\+?[\d\s()-]{7,25}$/u.test(mobile)) {
       setError('Enter a valid mobile number using 7–15 digits.')
       event.currentTarget.querySelector<HTMLInputElement>('[name="mobile"]')?.focus()
       return
     }
-    const digits = updated.mobile.replace(/\D/gu, '').length
-    if (mode === 'edit' && (digits < 7 || digits > 15)) {
+    const digits = mobile.replace(/\D/gu, '').length
+    if (digits < 7 || digits > 15) {
       setError('Enter a valid mobile number using 7–15 digits.')
       return
     }
     try {
-      if (mode === 'edit' && live) {
-        setBusy(true); setError('')
-        const account = await api<Account>('/resident/profile', { fullName: updated.fullName, mobile: updated.mobile }, 'PUT')
-        await loadWorkspaceSession(account)
-        window.dispatchEvent(new Event('haruhay-profile-updated'))
-      } else saveResidentProfile(updated)
-      setProfile(updated)
+      setBusy(true)
+      setError('')
+      const account = await api<Account>('/resident/profile', { fullName, mobile }, 'PUT')
+      await loadWorkspaceSession(account)
+      window.dispatchEvent(new Event('haruhay-profile-updated'))
       dialog.current?.close()
-      setNotice(mode === 'edit' ? live ? 'Your profile was saved.' : 'Your profile was saved for this browser session.' : 'Your notification preferences were saved for this browser session.')
+      setNotice('Your profile was saved.')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save your changes. Try again.')
     } finally {
@@ -120,9 +96,9 @@ export default function ResidentProfile() {
             <span>{profileInitials(profile.fullName)}</span>
           </div>
           <h3>{profile.fullName}</h3>
-          <p>{live ? resident.room : 'Room ' + resident.room} · Resident</p>
+          <p>{resident.room} · Resident</p>
           <span className="profile-verified">{resident.status.toUpperCase()}{resident.verified ? ' · VERIFIED' : ' · NOT VERIFIED'}</span>
-          <button className="profile-edit" type="button" onClick={() => openDialog('edit')}>Edit profile</button>
+          <button className="profile-edit" type="button" onClick={openDialog}>Edit profile</button>
         </section>
 
         <div className="profile-details-column">
@@ -131,49 +107,40 @@ export default function ResidentProfile() {
             <dl>
               <div><dt>Email</dt><dd>{profile.email}</dd></div>
               <div><dt>Mobile</dt><dd>{profile.mobile}</dd></div>
-              <div><dt>Residence</dt><dd>{resident.property ?? settings.property.name}</dd></div>
+              <div><dt>Residence</dt><dd>{resident.property || '—'}</dd></div>
               <div><dt>Room</dt><dd>{resident.room}</dd></div>
               <div><dt>Move-in date</dt><dd><time dateTime={resident.moveIn}>{resident.moveIn}</time></dd></div>
             </dl>
-            {live && <button className="profile-edit" type="button" onClick={() => setChangeEmail(true)}>Change sign-in email</button>}
+            <button className="profile-edit" type="button" onClick={() => setChangeEmail(true)}>Change sign-in email</button>
           </section>
           <section className="profile-panel profile-preferences" aria-labelledby="profile-preferences-title">
             <h2 id="profile-preferences-title">Your preferences</h2>
-            <button type="button" onClick={() => live ? setLivePreferences(true) : openDialog('preferences')}>
+            <button type="button" onClick={() => setLivePreferences(true)}>
               <img src="./assets/dashboard/profile-bell.svg" width="22" height="22" alt="" />
               <span>Notification preferences &amp; reminders</span>
             </button>
           </section>
         </div>
       </div>
-      {live && <><ResidentTransferOffers /><ConfirmedAgreement /></>}
+      <ResidentTransferOffers />
+      <ConfirmedAgreement />
     </div>
 
     <dialog className="profile-dialog" ref={dialog} aria-labelledby="profile-dialog-title" aria-describedby="profile-dialog-description" onCancel={event => { if (busy) event.preventDefault() }} onClick={event => { if (event.target === event.currentTarget) closeDialog() }}>
       <div className="profile-dialog-heading">
-        <h2 id="profile-dialog-title">{mode === 'edit' ? 'Edit my profile' : 'Notification preferences'}</h2>
+        <h2 id="profile-dialog-title">Edit my profile</h2>
         <button type="button" aria-label="Close dialog" onClick={closeDialog} disabled={busy}>×</button>
       </div>
       <p className="profile-dialog-eyebrow">RESIDENT ACCOUNT</p>
-      <p className="profile-dialog-description" id="profile-dialog-description">{mode === 'edit' ? 'Update your contact information and personal details.' : 'Choose which updates and reminders you would like to receive.'}</p>
-      <form ref={form} key={mode + JSON.stringify(profile)} onSubmit={save}>
-        {mode === 'edit' ? <div className="profile-form-fields">
+      <p className="profile-dialog-description" id="profile-dialog-description">Update your contact information and personal details.</p>
+      <form ref={form} key={JSON.stringify(profile)} onSubmit={save}>
+        <div className="profile-form-fields">
           <label>Full name<input name="fullName" autoComplete="name" defaultValue={profile.fullName} maxLength={100} required /></label>
-          {!live && <label>Email address<input name="email" type="email" autoComplete="email" defaultValue={profile.email} maxLength={254} required /></label>}
           <label>Mobile number<input name="mobile" type="tel" autoComplete="tel" defaultValue={profile.mobile} maxLength={25} required /></label>
-        </div> : <div className="profile-preference-options">
-          {preferences.map(preference => <label key={preference.key}>
-            <input name={preference.key} type="checkbox" defaultChecked={profile[preference.key]} />
-            <span><strong>{preference.title}</strong><small>{preference.description}</small></span>
-          </label>)}
-        </div>}
+        </div>
         {error && <p className="profile-form-error" role="alert">{error}</p>}
-        {!(live && mode === 'edit') && <p className="profile-session-note">{mode === 'edit'
-          ? 'Interaction preview • changes are saved only in this browser session'
-          : 'Saved in this browser session • notification delivery is not connected yet'}</p>}
         <div className="profile-dialog-actions">
-          {mode === 'preferences' && <button type="button" onClick={closeDialog}>Cancel</button>}
-          <button type="submit" disabled={busy}>{mode === 'edit' ? busy ? 'Saving…' : live ? 'Save profile' : 'Save profile (preview)' : 'Save preferences'}</button>
+          <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
         </div>
       </form>
     </dialog>

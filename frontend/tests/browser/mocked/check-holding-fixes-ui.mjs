@@ -33,7 +33,7 @@ try{
       }
       return realFetch(url,init);
     };`})
-  await b.navigate('/preview/login')
+  await b.navigate('/')
   await b.check('Account change immediately clears cached records and pickup codes',async()=>{
     await identity('a');await fetchState();assert.equal((await getState()).items[0].pin,'123456')
     await identity('b');assert.deepEqual((await getState()).items,[])

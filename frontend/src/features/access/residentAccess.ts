@@ -1,4 +1,4 @@
-import { manilaInputDate } from '../../shared/previewStore'
+import { manilaInputDate } from '../../shared/workspaceStore'
 
 export type AccessDirection = 'ENTRY' | 'EXIT'
 export type AccessMovement = {

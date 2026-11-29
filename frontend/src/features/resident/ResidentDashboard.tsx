@@ -1,12 +1,11 @@
-import { isLiveWorkspace } from '../../app/workspaceSession'
 import { getCurrentResident } from '../owner/residentsData'
 import { useEffect, useState } from 'react'
 import ResidentLayout from './ResidentLayout'
-import { CURRENT_RESIDENT, useHoldingState } from '../holding/holdingData'
+import { useHoldingState } from '../holding/holdingData'
 import { getMaintenanceTickets } from '../maintenance/maintenanceData'
 import { getResidentProfile } from './profileData'
 import { getBillingSummary, getVisitorEntries, money } from './residentData'
-import { usePreviewData } from '../../shared/previewStore'
+import { useWorkspaceData } from '../../shared/workspaceStore'
 import ResidentTools from './ResidentTools'
 import { ResidentTransferOffers } from './ResidentTenancy'
 
@@ -28,19 +27,19 @@ const services = [
 
 export default function ResidentDashboard() {
   const { state: holdingState, loadError: holdingError } = useHoldingState()
-  const pickupCount = (isLiveWorkspace() ? holdingState.items : holdingState.items.filter(item => item.residentId === CURRENT_RESIDENT))
+  const pickupCount = holdingState.items
     .filter(item => item.status === 'Ready').length
   const [notice, setNotice] = useState('')
   const [servicesOpen, setServicesOpen] = useState(false)
-  const profile = usePreviewData(getResidentProfile)
-  const tickets = usePreviewData(getMaintenanceTickets)
-  const bill = usePreviewData(getBillingSummary)
-  const visitorEntries = usePreviewData(getVisitorEntries)
-  const resident = usePreviewData(getCurrentResident)
-  const hasBillDue = bill.balance > 0 && (!isLiveWorkspace() || bill.posted)
+  const profile = useWorkspaceData(getResidentProfile)
+  const tickets = useWorkspaceData(getMaintenanceTickets)
+  const bill = useWorkspaceData(getBillingSummary)
+  const visitorEntries = useWorkspaceData(getVisitorEntries)
+  const resident = useWorkspaceData(getCurrentResident)
+  const hasBillDue = bill.balance > 0 && bill.posted
   const showPickup = !hasBillDue && pickupCount > 0
   const values: Record<string, string> = {
-    'Upcoming rent': money(isLiveWorkspace()&&!bill.posted?bill.agreedMonthly:bill.balance),
+    'Upcoming rent': money(!bill.posted?bill.agreedMonthly:bill.balance),
     'Items for pickup': holdingError ? '—' : String(pickupCount).padStart(2, '0'),
     'Active maintenance ticket': String(tickets.filter(ticket => ticket.status !== 'Resolved').length).padStart(2, '0'),
     'Recent guest entries': String(visitorEntries.length).padStart(2, '0'),
@@ -50,7 +49,7 @@ export default function ResidentDashboard() {
     document.title = 'Resident dashboard | Haruhay'
   }, [])
 
-  function preview() {
+  function openServices() {
     setServicesOpen(true)
   }
 
@@ -69,7 +68,7 @@ export default function ResidentDashboard() {
         <p>Another day in a space that cares for you.</p>
       </header>
 
-      {isLiveWorkspace() && <ResidentTransferOffers />}
+      <ResidentTransferOffers />
       <section className="resident-welcome resident-next-task" aria-labelledby="resident-welcome-title">
         <img className="resident-welcome-stars" src={asset('motif-stars.svg')} width="92" height="114" alt="" />
         <img className="resident-welcome-heart" src={asset('icon-heart-welcome.svg')} width="45" height="45" alt="" />
@@ -83,18 +82,18 @@ export default function ResidentDashboard() {
           const content = <>
             <span className="resident-card-icon"><img src={asset(metric.icon)} width="24" height="24" alt="" /></span>
             <strong>{values[metric.label]}</strong>
-            <span>{metric.label==='Upcoming rent'&&isLiveWorkspace()&&!bill.posted?'Agreed monthly charges':metric.label}</span>
+            <span>{metric.label==='Upcoming rent'&&!bill.posted?'Agreed monthly charges':metric.label}</span>
           </>
           return metric.href
             ? <a className="resident-metric-card" href={metric.href} key={metric.label}>{content}</a>
-            : <button className="resident-metric-card" type="button" key={metric.label} onClick={preview}>{content}</button>
+            : <button className="resident-metric-card" type="button" key={metric.label} onClick={openServices}>{content}</button>
         })}
       </section>
 
       <section className="resident-explore" aria-labelledby="resident-explore-title">
         <div className="resident-section-heading">
           <h2 id="resident-explore-title">Explore Haruhay</h2>
-          <button type="button" onClick={preview}>All services <span aria-hidden="true">→</span></button>
+          <button type="button" onClick={openServices}>All services <span aria-hidden="true">→</span></button>
         </div>
         <div className="resident-services-layout">
           <div className="resident-service-grid">
@@ -106,10 +105,10 @@ export default function ResidentDashboard() {
               </>
               return service.href
                 ? <a className="resident-service-card" href={service.href} key={service.title}>{content}</a>
-                : <button className="resident-service-card" type="button" key={service.title} onClick={preview}>{content}</button>
+                : <button className="resident-service-card" type="button" key={service.title} onClick={openServices}>{content}</button>
             })}
           </div>
-          {(!isLiveWorkspace() || bill.posted) && <a className="resident-heads-up" href="#/resident/payments">
+          {bill.posted && <a className="resident-heads-up" href="#/resident/payments">
             <strong>Heads up</strong>
             <span className="resident-due-date">{bill.dueLabel.toUpperCase()}</span>
             <b>Rent due</b>

@@ -1,10 +1,8 @@
-import { isLiveWorkspace } from '../../app/workspaceSession'
 import { useEffect, useMemo, useState } from 'react'
 import ResidentLayout from '../resident/ResidentLayout'
 import './AccessHistory.css'
 import ResidentDialog from '../../shared/ResidentDialog'
-import { accessRecords } from '../resident/residentData'
-import { downloadCsv, manilaInputDate } from '../../shared/previewStore'
+import { downloadCsv, manilaInputDate } from '../../shared/workspaceStore'
 import { api } from '../auth/registrationApi'
 import { accessDate, buildAccessExport } from './residentAccess'
 import type { AccessMovement } from './residentAccess'
@@ -16,13 +14,12 @@ const asset = (name: string) => `./assets/dashboard/${name}`
 const PAGE_SIZE = 25
 
 export default function AccessHistory() {
-  const live = isLiveWorkspace()
   const today = manilaInputDate().slice(0, 10)
   const [filter, setFilter] = useState<AccessFilter>('All records')
   const [notice, setNotice] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
-  const [start, setStart] = useState(live ? today.slice(0, 7) + '-01' : '2026-10-10')
-  const [end, setEnd] = useState(live ? today : '2026-10-12')
+  const [start, setStart] = useState(today.slice(0, 7) + '-01')
+  const [end, setEnd] = useState(today)
   const [liveRecords, setLiveRecords] = useState<AccessMovement[]>()
   const [loadError, setLoadError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -33,7 +30,6 @@ export default function AccessHistory() {
   }, [])
 
   useEffect(() => {
-    if (!live) return
     let current = true
     api<AccessMovement[]>('/resident/access-history').then(records => {
       if (current) setLiveRecords(records)
@@ -41,10 +37,10 @@ export default function AccessHistory() {
       if (current) setLoadError(error instanceof Error ? error.message : 'Could not load your access history.')
     })
     return () => { current = false }
-  }, [live, retry])
+  }, [retry])
 
   const visibleRecords = useMemo(() => {
-    const records = live ? (liveRecords ?? []).map(record => ({
+    const records = (liveRecords ?? []).map(record => ({
       ...accessDate(record.occurredAt),
       id: record.id,
       activity: record.direction === 'ENTRY' ? 'Resident check-in' : 'Resident check-out',
@@ -52,16 +48,16 @@ export default function AccessHistory() {
       verification: record.identityConfirmed ? 'Verified' : 'Unverified',
       propertyName: record.propertyName,
       roomLabel: record.roomLabel,
-    })) : accessRecords.map(record => ({ ...record, id: record.date + record.time, propertyName: '', roomLabel: '' }))
+    }))
     return records.filter(record => {
       if (filter === 'Check-ins') return record.activity === 'Resident check-in'
       if (filter === 'Check-outs') return record.activity === 'Resident check-out'
       return true
     })
-  }, [filter, live, liveRecords])
+  }, [filter, liveRecords])
   const invalidRange = !start || !end || start > end
-  const exportData = exportOpen && !invalidRange ? buildAccessExport(visibleRecords, start, end, live) : null
-  const loading = live && !liveRecords && !loadError
+  const exportData = exportOpen && !invalidRange ? buildAccessExport(visibleRecords, start, end, true) : null
+  const loading = !liveRecords && !loadError
   const pageRecords = visibleRecords.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
   function reload() {
@@ -120,7 +116,7 @@ export default function AccessHistory() {
               <th scope="row" data-label="Date">{record.date}</th>
               <td data-label="Time">{record.time}</td>
               <td data-label="Activity">{record.activity}</td>
-              <td data-label="Entry point"><span>{record.entryPoint}{live && <small className="access-location">{record.propertyName} · {record.roomLabel}</small>}</span></td>
+              <td data-label="Entry point"><span>{record.entryPoint}<small className="access-location">{record.propertyName} · {record.roomLabel}</small></span></td>
               <td data-label="Verification"><span className="access-verified">{record.verification}</span></td>
             </tr>)}
             {!loadError && !pageRecords.length && <tr><td className="access-empty" colSpan={5}>
@@ -137,12 +133,12 @@ export default function AccessHistory() {
 
       <aside className="access-privacy-note">
         <img src={asset('access-lock.svg')} width="27" height="27" alt="" />
-        <p>{live ? 'You can see your own records for current stays. Property owners can review records for properties they manage.' : 'This preview shows sample records locally. Real access history requires authorized account access.'}</p>
+        <p>{'You can see your own records for current stays. Property owners can review records for properties they manage.'}</p>
       </aside>
-      {!live && <p className="resident-preview-label">Sample access records · October 2026</p>}
+
     </div>
     {exportOpen && <ResidentDialog title="Export access log" eyebrow="ACCESS HISTORY" protectEdits={false}
-      footerNote={live ? 'The CSV includes matching records across all pages.' : 'Sample records are used in this preview.'} onClose={() => setExportOpen(false)}>
+      footerNote={'The CSV includes matching records across all pages.'} onClose={() => setExportOpen(false)}>
       <form onSubmit={event => { event.preventDefault(); downloadLog() }}>
         <div className="dialog-body">
           <p>Choose a date range in Philippine time. The CSV uses your current {filter.toLowerCase()} filter.</p>

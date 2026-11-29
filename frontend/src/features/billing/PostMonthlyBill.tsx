@@ -4,7 +4,7 @@ import ResidentDialog from '../../shared/ResidentDialog'
 import { api } from '../auth/registrationApi'
 import { getWorkspaceSession, loadWorkspaceSession } from '../../app/workspaceSession'
 import { money } from './billingData'
-import { manilaInputDate } from '../../shared/previewStore'
+import { manilaInputDate } from '../../shared/workspaceStore'
 
 export default function PostMonthlyBill({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
   const workspace = getWorkspaceSession()

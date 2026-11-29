@@ -124,7 +124,7 @@ export default function RegistrationFlow() {
             <button className="primary-button" disabled={busy || (signup && (properties.length === 0 || !chosenRoom))}>{busy ? 'Please wait…' : signup ? account ? 'Submit my application' : 'Create an account' : 'Sign in to Haruhay'}</button>
           </form>}
       {!verify && <nav className="auth-nav" aria-label="Account">{signup ? <a href="#/login">Already registered? <strong>Log in</strong></a> : <a href="#/register">New here? <strong>Create an account</strong></a>}</nav>}
-      <footer className="auth-footer"><p><img src={artwork.login.IconShield1} alt="" />Safe, private and made for your community.</p><p><a href="#/preview/login">Explore the separate sample UI previews</a></p></footer>
+      <footer className="auth-footer"><p><img src={artwork.login.IconShield1} alt="" />Safe, private and made for your community.</p></footer>
     </div></section>
   </main>
   return <Workspace account={account} message={notice} dismiss={()=>setNotice('')}><div className="onboarding-content">
@@ -151,7 +151,7 @@ function Owner({ run, busy, notice, refresh, error, setup, revision }: Tools & {
   if (loading) return <p className="ux-status" role="status">Loading your property records…</p>
   if (loadError) return <p className="form-error" role="alert">{loadError} <button className="admin-secondary" onClick={refresh}>Retry</button></p>
   if (setup) return <>
-    <AdminHeading eyebrow="YOUR PROPERTY" title="Property & rooms" description="Start with your own property and room capacity. No sample records are added." />
+    <AdminHeading eyebrow="YOUR PROPERTY" title="Property & rooms" description="Set up your property, rooms, and occupancy limits." />
     <div className="onboarding-setup-grid"><section className="admin-panel"><h2>Add a property</h2><form className="registration-form" onSubmit={e => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')); run(async () => { await api('/owner/properties', { name }); notice('Property added. You can now add rooms.'); refresh() }) }}><label>Property name<input name="name" required maxLength={160} placeholder="Your property name" /></label><button className="admin-primary" disabled={busy}>Add property</button></form></section>
       <section className="admin-panel"><h2>Add a room</h2>{!properties.length ? <p>Add your property first, then enter its rooms.</p> : <form className="registration-form" onSubmit={e => { e.preventDefault(); const d = new FormData(e.currentTarget); run(async () => { await api('/owner/rooms', { propertyId: String(d.get('propertyId')), label: String(d.get('label')), capacity: Number(d.get('capacity')) }); notice('Room added with its available occupancy places.'); refresh() }) }}><label>Property<select name="propertyId" required>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>Room name / number<input name="label" required maxLength={80} placeholder="Room name or number" /></label><label>Occupant capacity<input name="capacity" type="number" min={1} max={100} required placeholder="1 for a private room" /></label><button className="admin-primary" disabled={busy}>Add room</button></form>}</section></div>
     <RoomManager rooms={rooms as unknown as RoomTerms[]} onSaved={refresh}/><section className="onboarding-section"><h2>Your rooms</h2><AdminTable columns={['Property', 'Room', 'Capacity', 'Held', 'Active']} empty="No rooms yet. Add your first room above." rows={rooms.map(r => ({ key: r.id, cells: [r.property_name, r.label, r.capacity, r.held, r.active] }))} /></section>
@@ -161,7 +161,7 @@ function Owner({ run, busy, notice, refresh, error, setup, revision }: Tools & {
   return <>
     <AdminHeading eyebrow="COMMUNITY DIRECTORY" title="Resident applications" description="Review each application and confirm the accepted room and terms. Approval opens the resident portal." action={<button className="admin-secondary" onClick={refresh}>Refresh records</button>} />
     <AdminMetrics node={node} items={[{ label: 'Awaiting owner approval', value: pending.length, icon: 'imgIconUsers1' }, { label: 'Awaiting email verification', value: apps.filter(a => a.status === 'AWAITING_EMAIL').length, icon: 'imgIconClock' }, { label: 'Held places', value: rooms.reduce((n, r) => n + r.held, 0), icon: 'imgIconBuilding' }, { label: 'Active tenancies', value: rooms.reduce((n, r) => n + r.active, 0), icon: 'imgIconCheck', tone: 'mint' }]} />
-    {!properties.length && <section className="admin-panel onboarding-section"><h2>Welcome to your empty workspace</h2><p>Add your property and rooms before residents apply. Your account has no sample residents or activity.</p><a className="admin-primary" href="#/account/property">Set up my property</a></section>}
+    {!properties.length && <section className="admin-panel onboarding-section"><h2>Welcome to your empty workspace</h2><p>Add your property and rooms before residents apply.</p><a className="admin-primary" href="#/account/property">Set up my property</a></section>}
     <ul className="ux-queue-links" aria-label="Application queues">{[
       { value: '', label: 'All', count: apps.length },
       { value: 'PENDING_APPROVAL', label: 'Needs review', count: pending.length },

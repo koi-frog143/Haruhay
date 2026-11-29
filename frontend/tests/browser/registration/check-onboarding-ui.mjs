@@ -160,9 +160,19 @@ try {
     await b.click('button[aria-label="Open admin navigation"]'); await tab();
     assert.equal(await evaluate('Boolean(document.activeElement.closest(".admin-sidebar"))'),true); await escape();
   })
-  await check('Sample previews remain isolated behind an explicit entry', async () => {
-    await navigate('/preview/login'); await text('Welcome back'); await b.click('.admin-preview'); await text('A healthier home, at a glance')
-    await navigate('/account/status'); await text('Resident applications'); assert.equal(await evaluate('/Andrea|Joy D\\./.test(document.body.innerText)'), false)
+  await check('Old preview bookmarks open real sign-in and stale sample state cannot open protected pages', async () => {
+    await logout()
+    await navigate('/preview/login')
+    await text('Welcome back')
+    assert.equal(await evaluate('location.hash'), '#/login')
+    assert.equal(await evaluate('Boolean(document.querySelector(".admin-preview, a[href*=preview]"))'), false)
+    await evaluate('sessionStorage.setItem("haruhay-ui-mode", "sample")')
+    for (const route of ['/admin/dashboard', '/resident/dashboard', '/front-desk/holding-station']) {
+      await navigate(route)
+      await text('Welcome back')
+      assert.equal(await evaluate('location.hash'), '#/login')
+    }
+    await evaluate('sessionStorage.removeItem("haruhay-ui-mode")')
   })
   for (const width of [1440, 390]) await check(width + 'px canonical auth: local assets and no overflow', async () => {
     await logout(); await viewport(width); await navigate('/login'); await text('Welcome back'); await screenshot(width + '-login-final')
