@@ -1,6 +1,6 @@
 import { RoomPicker, RoomManager, Terms } from '../rooms/RoomFlow'
 import type { RoomTerms } from '../rooms/RoomFlow'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { AuthField, WelcomePanel } from './AuthShared'
 import { AdminHeading, AdminIcon, AdminMetrics, AdminStatus, AdminTable } from '../owner/AdminUI'
@@ -13,7 +13,7 @@ import AdminLayout from '../owner/AdminLayout'
 import ResidentLayout from '../resident/ResidentLayout'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { useFormFeedback } from '../../shared/FormFeedback'
-import { loadWorkspaceSession, clearWorkspaceSession, hasActiveStay, hasEndedStay, hasPendingApplication } from '../../app/workspaceSession'
+import { loadWorkspaceSession, clearWorkspaceSession, getWorkspaceSession, hasActiveStay, hasEndedStay, hasPendingApplication, subscribeWorkspaceSession } from '../../app/workspaceSession'
 
 const node = '18:1809'
 const label = (status: string) => ({ AWAITING_EMAIL: 'Verify email', PENDING_APPROVAL: 'Pending owner approval', APPROVED: 'Active tenancy', CORRECTIONS_REQUESTED: 'Corrections requested', REJECTED: 'Rejected', CANCELLED: 'Cancelled' }[status] || status)
@@ -38,14 +38,16 @@ function Workspace({ account, children, message, dismiss }: { account: Account; 
     : <ResidentLayout activeSection="Application status" breadcrumb="Application status" notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>{children}</ResidentLayout>
 }
 
-export default function RegistrationFlow() {
+export default function RegistrationFlow({ workspace = false }: { workspace?: boolean }) {
   const route = window.location.hash.split('?')[0]
   const params = new URLSearchParams(window.location.hash.split('?')[1])
   const token = params.get('token') || ''
   const signup = route === '#/register' || route === '#/account/register'
   const verify = route === '#/account/verify'
-  const [account, setAccount] = useState<Account | null>(null)
-  const [loading, setLoading] = useState(true)
+  const session = useSyncExternalStore(subscribeWorkspaceSession, getWorkspaceSession)
+  const [signedInAccount, setAccount] = useState<Account | null>(null)
+  const account = workspace ? session?.account ?? null : signedInAccount
+  const [loading, setLoading] = useState(!workspace)
   const [propertyChoice,setPropertyChoice] = useState('')
   const [chosenRoom,setChosenRoom] = useState<RoomTerms|null>(null)
   const chooseRoom=useCallback((room:RoomTerms|null)=>setChosenRoom(room),[])
@@ -64,12 +66,19 @@ export default function RegistrationFlow() {
   useEffect(() => {
     let active = true
     document.title = (signup ? 'Create your account' : 'Welcome home') + ' | Haruhay'
-    api<Account>('/account').then(async a => { await loadWorkspaceSession(a); if (active) setAccount(a) }).catch(e => {
-      if (active && !(e instanceof ApiError && e.status === 401)) setError(errorText(e))
+    if (workspace) return
+    api<Account>('/account').then(async a => {
+      if (!active) return
+      if (!signup && !verify) await loadWorkspaceSession(a)
+      if (active) setAccount(a)
+    }).catch(e => {
+      if (!active) return
+      if (e instanceof ApiError && e.status === 401) clearWorkspaceSession()
+      else setError(errorText(e))
     }).finally(() => { if (active) setLoading(false) })
 
     return () => { active = false }
-  }, [signup])
+  }, [signup, verify, workspace])
   useEffect(() => {
     if (!signup) return
     let active = true
@@ -88,7 +97,7 @@ export default function RegistrationFlow() {
   }
   const tools: Tools = { run, busy, notice: setNotice, refresh }
   async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const form = e.currentTarget; if (!feedback.validate(form)) return; const d = new FormData(form)
+    e.preventDefault(); const form = e.currentTarget; if (loading || !feedback.validate(form)) return; const d = new FormData(form)
     await run(async () => {
       if (signup) {
         const result = await api<Delivery>('/public/accounts/signup', { email: String(d.get('email')), fullName: String(d.get('fullName')), contact: String(d.get('contact')), password: account ? undefined : String(d.get('password')), propertyId: String(d.get('propertyId')), roomId: chosenRoom?.id, roomVersion: chosenRoom?.terms_version, acceptedTerms:d.has('acceptedTerms') })
@@ -99,14 +108,13 @@ export default function RegistrationFlow() {
       }
     })
   }
-  if (loading) return <main className="onboarding-loading" role="status">Opening your Haruhay account…</main>
   if (!account || signup || verify) return <main className={'auth-shell live-auth'+(signup?' live-signup':'')} data-design-node={signup ? '18:158' : '18:106'}>
     <WelcomePanel screen={signup ? 'register' : 'login'} />
     <section className={'form-panel ' + (signup ? 'register onboarding-signup' : 'login')} aria-labelledby="live-auth-title"><div className="auth-content">
       <header className="auth-header"><span className="badge">{verify ? 'APPLICATION EMAIL' : signup ? 'JOIN OUR COMMUNITY' : 'WELCOME HOME'}</span><h1 ref={heading} id="live-auth-title" tabIndex={-1}>{verify ? 'Verify your email' : signup ? 'Create your account' : 'Welcome back'}</h1><p>{verify ? 'One small step before your property owner reviews your application.' : signup ? 'Choose a room and review its terms before you send your application.' : 'Sign in to manage your stay and stay in touch.'}</p></header>
       {signup && account && <div className="form-notice"><p>You are signed in as <strong>{account.email}</strong>. Apply with this account, or sign out to register someone else.</p><button className="admin-secondary" type="button" disabled={busy} onClick={() => run(async () => { await api('/auth/logout', {}); clearWorkspaceSession(); setAccount(null); setSubmitted(false); setNotice('You can now create a new account with a different email address.'); })}>Create account with another email</button></div>}
       {error && <p role="alert" className="form-error">{error}</p>}{notice && <p role="status" className="form-notice">{notice}</p>}
-      {verify ? <div className="onboarding-auth-status">{verified ? <><h2>Email verified</h2><p>Your application is now pending owner approval. Owner approval will automatically activate your tenancy.</p></> : token ? <button className="primary-button" disabled={busy} onClick={() => run(async () => { await api('/public/email/verify', { token }); setVerified(true); setNotice('Your email has been verified.') })}>Verify my email</button> : <p>The verification link is missing. Sign in to request a new one.</p>}<a href="#/account/status">Continue to my account</a></div>
+      {verify ? <div className="onboarding-auth-status">{verified ? <><h2>Email verified</h2><p>Your application is now pending owner approval. Owner approval will automatically activate your tenancy.</p></> : token ? <button className="primary-button" disabled={loading || busy} onClick={() => run(async () => { await api('/public/email/verify', { token }); setVerified(true); setNotice('Your email has been verified.'); if (account) refresh() })}>Verify my email</button> : <p>The verification link is missing. Sign in to request a new one.</p>}<a href="#/account/status">Continue to my account</a></div>
         : submitted ? <div className="onboarding-auth-status"><h2>Your application is on its way</h2><p>Verify your email, then sign in to follow your application. Your owner will review the room assignment and approval.</p><a className="admin-primary" href="#/login">Continue to sign in</a></div>
           : <form key={account?.id || 'new-account'} className="auth-form" noValidate onChange={e => { if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) feedback.clear(e.target.name) }} onSubmit={submit} aria-label={signup ? 'Create your account' : 'Sign in to your account'}>
             {feedback.summary}
@@ -118,10 +126,10 @@ export default function RegistrationFlow() {
             {signup && chosenRoom && <section className="room-review-summary"><h3>Your application summary</h3><p>{chosenRoom.property_name} / {chosenRoom.label}</p><details><summary>Review costs, inclusions and rules</summary><Terms room={chosenRoom}/></details><label className="room-check"><input type="checkbox" name="acceptedTerms" {...feedback.fieldProps('acceptedTerms')} required key={chosenRoom.id+chosenRoom.terms_version}/>I agree to the room details and pricing shown above.</label>{feedback.fieldError('acceptedTerms')}</section>}
             {signup && <div className="ux-form-header"><h2>Your details</h2><p>Use an email you can access to verify your account.</p></div>}
             {signup && <><AuthField id="live-full-name" name="fullName" {...feedback.fieldProps('fullName')} error={feedback.fieldError('fullName')} label="Full name" icon={artwork.register.IconUser} placeholder="Your full name" defaultValue={account?.full_name} autoComplete="name" maxLength={100} /><AuthField id="live-contact" name="contact" {...feedback.fieldProps('contact')} error={feedback.fieldError('contact')} label="Contact number" icon={artwork.register.IconUser} placeholder="Your contact number" defaultValue={account?.contact} type="tel" autoComplete="tel" maxLength={100} /></>}
-            <AuthField id="live-email" name="email" {...feedback.fieldProps('email')} error={feedback.fieldError('email')} label="Email address" icon={artwork.login.IconMail} placeholder="you@example.com" type="email" autoComplete="email" defaultValue={account?.email} readOnly={Boolean(account)} maxLength={254} />
+            <AuthField id="live-email" name="email" {...feedback.fieldProps('email')} error={feedback.fieldError('email')} label="Email address" icon={artwork.login.IconMail} placeholder="you@example.com" type="email" autoComplete="email" defaultValue={account?.email} readOnly={Boolean(account) || (loading && signup)} maxLength={254} />
             {!(signup && account) && <AuthField id="live-password" name="password" {...feedback.fieldProps('password')} error={feedback.fieldError('password')} label={signup ? 'Password (at least 12 characters)' : 'Password'} icon={artwork.login.IconLock} type="password" placeholder={signup ? 'Create a secure password' : 'Enter your password'} autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 12 : undefined} maxLength={72} />}
             {!signup && <a className="forgot-link" href="#/forgot-password">Forgot password?</a>}
-            <button className="primary-button" disabled={busy || (signup && (properties.length === 0 || !chosenRoom))}>{busy ? 'Please wait…' : signup ? account ? 'Submit my application' : 'Create an account' : 'Sign in to Haruhay'}</button>
+            <button className="primary-button" disabled={loading || busy || (signup && (properties.length === 0 || !chosenRoom))}>{loading ? 'Checking your session…' : busy ? 'Please wait…' : signup ? account ? 'Submit my application' : 'Create an account' : 'Sign in to Haruhay'}</button>
           </form>}
       {!verify && <nav className="auth-nav" aria-label="Account">{signup ? <a href="#/login">Already registered? <strong>Log in</strong></a> : <a href="#/register">New here? <strong>Create an account</strong></a>}</nav>}
       <footer className="auth-footer"><p><img src={artwork.login.IconShield1} alt="" />Safe, private and made for your community.</p></footer>
@@ -129,27 +137,17 @@ export default function RegistrationFlow() {
   </main>
   return <Workspace account={account} message={notice} dismiss={()=>setNotice('')}><div className="onboarding-content">
     {error && <p role="alert" className="form-error">{error}</p>}{notice && account.role!=='OWNER' && <p role="status" className="form-notice">{notice}</p>}
-    {account.role === 'OWNER' ? <Owner key={route} revision={version} {...tools} error={error} setup={route === '#/account/property' || route === '#/admin/property'} /> : <Applicant key={version} {...tools} account={account} error={error} />}
+    {account.role === 'OWNER' ? <Owner key={route} {...tools} error={error} rooms={session?.rooms ?? []} properties={session?.properties ?? []} apps={session?.applications ?? []} setup={route === '#/account/property' || route === '#/admin/property'} /> : <Applicant key={version} {...tools} account={account} error={error} />}
   </div></Workspace>
 }
 
-function Owner({ run, busy, notice, refresh, error, setup, revision }: Tools & { error: string; setup: boolean; revision: number }) {
-  const [rooms, setRooms] = useState<Room[]>([])
-  const [properties, setProperties] = useState<Property[]>([])
-  const [apps, setApps] = useState<Admission[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
+function Owner({ run, busy, notice, refresh, error, setup, rooms, properties, apps }: Tools & {
+  error: string; setup: boolean; rooms: Room[]; properties: Property[]; apps: Admission[]
+}) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
   const [proposal,setProposal]=useState<RoomTerms|null>(null)
   const [review, setReview] = useState<Review | null>(null)
-  useEffect(() => {
-    let active = true
-    Promise.all([api<Room[]>('/owner/rooms'), api<Property[]>('/owner/properties'), api<Admission[]>('/owner/admissions')]).then(([r, p, a]) => { if (active) { setRooms(r); setProperties(p); setApps(a); setLoadError('') } }).catch(e => { if (active) setLoadError(errorText(e)) }).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [revision])
-  if (loading) return <p className="ux-status" role="status">Loading your property records…</p>
-  if (loadError) return <p className="form-error" role="alert">{loadError} <button className="admin-secondary" onClick={refresh}>Retry</button></p>
   if (setup) return <>
     <AdminHeading eyebrow="YOUR PROPERTY" title="Property & rooms" description="Set up your property, rooms, and occupancy limits." />
     <div className="onboarding-setup-grid"><section className="admin-panel"><h2>Add a property</h2><form className="registration-form" onSubmit={e => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')); run(async () => { await api('/owner/properties', { name }); notice('Property added. You can now add rooms.'); refresh() }) }}><label>Property name<input name="name" required maxLength={160} placeholder="Your property name" /></label><button className="admin-primary" disabled={busy}>Add property</button></form></section>

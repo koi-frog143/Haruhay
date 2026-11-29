@@ -104,6 +104,7 @@ These run against Vite using mocked API responses in an isolated Chrome tab.
 | `node tests/browser/mocked/check-room-drafts-ui.mjs` | Listing draft behavior and dialog interactions |
 | `node tests/browser/mocked/check-signup-email-ui.mjs` | Sign-up feedback for different email delivery results |
 | `node tests/browser/mocked/check-holding-fixes-ui.mjs` | Holding Station account switching, late responses, and release validation |
+| `node tests/browser/mocked/check-workspace-navigation-ui.mjs` | Fast tab changes, browser history, slow refreshes, and expired sessions |
 
 ### Live checks
 

@@ -62,7 +62,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'home' || !['#haruhay-way', '#features', '#community'].includes(window.location.hash)) window.scrollTo(0, 0)
   }, [screen])
-  const guard = (page: ReactNode, kind: WorkspaceKind) => <WorkspaceGate key={routeHash} kind={kind}>{page}</WorkspaceGate>
+  const guard = (page: ReactNode, kind: WorkspaceKind) => <WorkspaceGate key={routeHash} kind={kind} route={routeHash}>{page}</WorkspaceGate>
   const idAfter = (prefix: string) => {
     try { return decodeURIComponent(routeHash.slice(prefix.length)) } catch { return '' }
   }
@@ -82,7 +82,9 @@ export default function App() {
   if (routeHash.split('?')[0] === '#/reset-password') return <PasswordRecovery key={routeHash}
     token={new URLSearchParams(routeHash.split('?')[1]).get('token') ?? ''} />
   if (routeHash.split('?')[0] === '#/account/verify-email-change') return <VerifySignInEmail key={routeHash} />
-  if (screen === 'account') return ['/account/status', '/account/property', '/account/activate'].includes(window.location.hash.split('?')[0].slice(1)) ? guard(<RegistrationFlow key={routeHash} />, 'account') : <RegistrationFlow key={routeHash} />
+  if (screen === 'account') return ['#/account/status', '#/account/property', '#/account/activate'].includes(routeHash.split('?')[0])
+    ? guard(<RegistrationFlow workspace key={routeHash} />, 'account')
+    : <RegistrationFlow key={routeHash} />
   if (screen === 'resident-holding') return guard(<HoldingStation key='resident' />, 'resident')
   if (screen === 'desk-holding') return guard(<HoldingStation key='desk' admin />, 'admin')
   if (screen === 'resident-profile') return guard(<ResidentProfile />, 'resident')
