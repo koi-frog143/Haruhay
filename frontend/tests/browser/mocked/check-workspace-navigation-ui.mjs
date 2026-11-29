@@ -49,7 +49,7 @@ try {
 
   await browser.viewport(1440)
   await browser.navigate('/admin/dashboard')
-  await heading('A healthier home')
+  await heading('Property overview')
 
   await browser.check('Owner tabs reuse the verified workspace and stay visible through Back and Forward', async () => {
     await browser.evaluate('window.observeWorkspaceNavigation()')

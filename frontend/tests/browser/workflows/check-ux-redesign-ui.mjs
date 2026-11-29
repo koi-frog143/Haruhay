@@ -58,9 +58,29 @@ try {
       await route('/')
       await text('Browse rooms')
       await geometry()
-      assert.equal(await b.evaluate('document.querySelector(".landing-cta a").hash'), '#/register')
+      assert.equal(await b.evaluate('document.querySelector(".landing-cta a").hash'), '#/register?browse=1')
       if (width === 390 || width === 1440) await b.screenshot('after-' + width + '-landing')
     }
+  })
+  await b.check('Phone room details show costs before application fields and return focus after Escape', async () => {
+    await b.viewport(390)
+    await route('/register?browse=1')
+    await text('Rooms you can apply for')
+    await text('See room details')
+    await button('See room details')
+    await text('Rent and move-in costs')
+    await text('Known move-in subtotal')
+    await geometry()
+    assert.ok(await b.evaluate(`(() => {
+      const rent = document.querySelector('.editorial-room-costs dd')
+      const range = document.createRange()
+      range.selectNodeContents(rent)
+      return range.getClientRects().length === 1
+    })()`), 'Room rent remains on one line')
+    assert.ok(await b.evaluate('document.querySelector("dialog").scrollHeight > document.querySelector("dialog").clientHeight'))
+    await b.screenshot('after-390-room-details')
+    await b.escape()
+    assert.equal(await b.evaluate('document.activeElement.textContent.trim()'), 'See room details')
   })
   await b.check('Validation summary focuses the invalid field and preserves the email entry', async () => {
     await login(owner, password)
@@ -80,6 +100,23 @@ try {
   })
   await b.check('Owner application refresh preserves keyboard access and queue filters', async () => {
     await login(owner, password)
+    for (const width of [1440, 768, 390]) {
+      await b.viewport(width)
+      await route('/admin/dashboard')
+      await text('Needs attention')
+      await geometry()
+      assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".admin-sidebar")).backgroundColor'), 'rgb(242, 234, 224)')
+      await b.screenshot('after-' + width + '-owner-overview')
+    }
+    await b.evaluate(`(() => {
+      const list = document.querySelector('.editorial-queue-group .editorial-queue')
+      const first = list?.firstElementChild
+      if (!first) return
+      first.querySelector('h4').textContent = 'Maria Encarnacion Santos Villanueva de la Cruz'
+      for (let index = 0; index < 6; index++) list.append(first.cloneNode(true))
+    })()`)
+    await geometry()
+    await b.screenshot('after-390-dense-overview')
     await b.viewport(1440)
     await route('/admin/applications')
     await text('Resident applications')
@@ -103,9 +140,14 @@ try {
     assert.ok(resident)
     await login(resident.email, 'Browser-resident-password42')
     await route('/resident/dashboard')
-    await wait('Boolean(document.querySelector(".resident-next-task a"))')
-    await geometry()
-    await b.screenshot('after-390-resident')
+    await wait('Boolean(document.querySelector(".editorial-next-task a"))')
+    for (const width of [1440, 768, 390]) {
+      await b.viewport(width)
+      await geometry()
+      assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".resident-sidebar")).backgroundColor'), 'rgb(242, 234, 224)')
+      assert.ok(await b.evaluate('Boolean(document.querySelector(".editorial-room-plaque strong")?.textContent)'))
+      await b.screenshot('after-' + width + '-resident')
+    }
     await route('/resident/logbook/register')
     await text('Invite a guest')
     await b.fill('input[name=fullName]', 'Friction Test Visitor')

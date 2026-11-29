@@ -16,6 +16,7 @@ Visit `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8080` by
 | Route | Purpose |
 | --- | --- |
 | `/#/` | Public landing page |
+| `/#/register?browse=1` | Browse live room listings and review terms before applying |
 | `/#/login`, `/#/register`, `/#/forgot-password` | Sign-in, application, and password recovery |
 | `/#/account/status` | Application progress and owner decisions |
 | `/#/resident/dashboard` | Resident services for approved stays |
@@ -25,6 +26,12 @@ Visit `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8080` by
 | `/#/front-desk/holding-station` | Saved Holding Station records for signed-in owners |
 
 The app uses the signed-in account and server records for protected workspaces. Room listing drafts and payment channel preferences can use account-scoped browser storage.
+
+## Warm Editorial design
+
+The shared palette lives in [base.css](src/shared/styles/base.css), and workspace patterns are in [HaruhayUI.css](src/shared/styles/HaruhayUI.css). The design uses local DM Sans for the interface and Instrument Serif Italic for the homepage headline. [Approved Figma page](https://www.figma.com/design/BrWLcw8zdtGPEEXgmSzRJ4/?node-id=174-34) · [Instrument Serif license](public/assets/landing/instrument-serif-OFL.txt)
+
+The homepage uses the approved reference photograph by Firman Marek_Brew. The live room API supplies listing terms and availability. Room photo placeholders appear until property records can supply actual room images. [Reference photograph](https://www.pexels.com/photo/modern-bedroom-with-cozy-interior-design-35236646/) · [Pexels license](https://www.pexels.com/license/)
 
 ## Source layout
 

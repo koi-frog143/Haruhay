@@ -1,6 +1,6 @@
 ﻿.profile-grid { display: grid; grid-template-columns: minmax(0, 359fr) minmax(0, 686fr); align-items: start; gap: 26px; margin-top: 37px; }
 .profile-panel { min-width: 0; border: 1px solid var(--line); border-radius: 17px; background: #fff; }
-.profile-panel h2 { margin: 0; color: #203c53; font-size: 17px; line-height: 25px; }
+.profile-panel h2 { margin: 0; color: var(--ink); font-size: 17px; line-height: 25px; }
 .profile-account { min-height: 489px; padding: 20px 21px 35px; text-align: center; }
 .profile-account h2 { text-align: left; }
 .profile-avatar { position: relative; display: grid; width: 127px; height: 127px; place-items: center; margin: 43px auto 0; }
@@ -8,7 +8,7 @@
 .profile-avatar span { z-index: 1; font-size: 33px; font-weight: 700; line-height: 47px; }
 .profile-account h3 { margin: 22px 0 0; overflow-wrap: anywhere; font-size: 23px; line-height: 33px; }
 .profile-account > p { margin: 10px 0 0; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 20px; }
-.profile-verified { display: table; margin: 31px auto 0; padding: 7px 10px; min-width: 160px; border-radius: 15px; background: #e5f3ef; color: #347867; font-size: 11px; font-weight: 600; line-height: 17px; }
+.profile-verified { display: table; margin: 31px auto 0; padding: 7px 10px; min-width: 160px; border-radius: 15px; background: var(--success-bg); color: var(--success-ink); font-size: 11px; font-weight: 600; line-height: 17px; }
 .profile-edit { display: block; width: min(254px, 100%); min-height: 45px; margin: 45px auto 0; border: 1px solid var(--line); border-radius: 13px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; }
 .profile-edit:hover { background: var(--powder); border-color: var(--blue); }
 .profile-details-column { display: grid; gap: 54px; min-width: 0; }
@@ -22,11 +22,11 @@
 .profile-preferences > button { display: flex; width: 100%; align-items: center; gap: 18px; margin-top: 30px; padding: 6px 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; }
 .profile-preferences > button:hover { color: var(--blue); }
 .profile-preferences img { flex: 0 0 22px; }
-.profile-dialog { width: min(538px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: 26px; overflow-y: auto; border: 1px solid #e0eaf0; border-radius: 23px; background: var(--cream); color: var(--ink); box-shadow: 0 24px 80px rgb(24 60 90 / 20%); }
+.profile-dialog { width: min(538px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: 26px; overflow-y: auto; border: 1px solid var(--line-cool); border-radius: 23px; background: var(--cream); color: var(--ink); box-shadow: 0 24px 80px rgb(24 60 90 / 20%); }
 .profile-dialog::backdrop { background: rgb(24 60 90 / 35%); }
 .profile-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.profile-dialog-heading h2 { margin: 0; color: #234a68; font-size: 24px; line-height: 34px; }
-.profile-dialog-heading > button { flex: 0 0 34px; height: 42px; border-radius: 8px; background: transparent; color: #7b98ad; font-size: 28px; }
+.profile-dialog-heading h2 { margin: 0; color: var(--blue-deep); font-size: 24px; line-height: 34px; }
+.profile-dialog-heading > button { flex: 0 0 34px; height: 42px; border-radius: 8px; background: transparent; color: var(--muted); font-size: 28px; }
 .profile-dialog-eyebrow { margin: 20px 0; color: #6893b4; font-size: 12px; font-weight: 600; }
 .profile-dialog-description { display: flex; min-height: 104px; align-items: center; margin: 0 0 20px; padding: 16px; border-radius: 14px; background: #f2f8fc; color: #425f76; font-size: 15px; line-height: 23px; }
 .profile-form-fields { display: grid; gap: 16px; }
@@ -38,7 +38,7 @@
 .profile-dialog-actions button { min-height: 48px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 600; }
 .profile-dialog-actions button[type="submit"] { flex: 1; width: 100%; border-color: var(--blue); background: #397dad; color: #fff; }
 .profile-dialog-actions button:hover { filter: brightness(.96); }
-.profile-form-error { margin: 16px 0 0; color: #a33131; font-size: 13px; line-height: 20px; }
+.profile-form-error { margin: 16px 0 0; color: var(--error-ink); font-size: 13px; line-height: 20px; }
 .profile-preference-options { display: grid; gap: 16px; }
 .profile-preference-options label { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .profile-preference-options input { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--blue); }

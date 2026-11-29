@@ -9,11 +9,11 @@ import MaintenanceReport from './MaintenanceReport'
 import MaintenanceNotifications from './MaintenanceNotifications'
 import PropertyStaffRoster from '../settings/PropertyStaffRoster'
 import { downloadCsv, useWorkspaceData } from '../../shared/workspaceStore'
-import { getWorkspaceSession, signOutWorkspace } from '../../app/workspaceSession'
+import { getWorkspaceSession } from '../../app/workspaceSession'
 import { philippineTime } from '../visitors/visitorApi'
-import { isArchived, maintenanceError, maintenancePriority, maintenanceSnapshot, maintenanceStatus, refreshMaintenance, ticketPath, ticketTitle } from './maintenanceApi'
+import { isArchived, maintenancePriority, maintenanceSnapshot, maintenanceStatus, refreshMaintenance, ticketPath, ticketTitle } from './maintenanceApi'
 import type { MaintenanceRole } from './maintenanceApi'
-import art from '../landing/landing-artwork.json'
+import StaffWorkspace from '../../shared/StaffWorkspace'
 import './Maintenance.css'
 import './LiveMaintenance.css'
 
@@ -46,24 +46,14 @@ function TechnicianFrame({ children, notice, setNotice }: { children: ReactNode;
   const [notifications, setNotifications] = useState(false)
   const { notices } = useWorkspaceData(maintenanceSnapshot)
   const unread = notices.filter(notice => !notice.read_at).length
-  const name = getWorkspaceSession()?.account.full_name
   useEffect(() => { document.title = 'Maintenance jobs | Haruhay' }, [])
-  return <main className="guard-shell maintenance-technician">
-    <a className="ux-skip" href="#technician-main" onClick={event => { event.preventDefault(); document.getElementById('technician-main')?.focus() }}>Skip to content</a>
-    <header className="guard-header">
-      <div className="guard-brand"><a className="maintenance-brand-link" href={ticketPath('technician')}>
-        <img className="maintenance-brand-mark" src={art.HaruhayFinalWebFallbackMark} width="38" height="38" alt="" />
-        <img className="maintenance-brand-wordmark" src={art.HaruhayFinalWebFallbackWordmark} width="116" height="31" alt="Haruhay" />
-      </a><strong>Maintenance</strong></div>
-      <div className="maintenance-inline-actions"><span>{name}</span><button className="admin-secondary" onClick={() => setNotifications(true)}>Notifications{unread > 0 ? ' (' + unread + ')' : ''}</button>
-        <button className="admin-secondary" onClick={() => void signOutWorkspace().catch(error => setNotice(maintenanceError(error)))}>Sign out</button></div>
-    </header>
-    {notice && <div className="ux-toast" role="status">{notice}<button className="admin-link-button" onClick={() => setNotice('')}>Dismiss</button></div>}
-    <div className="maintenance-live" id="technician-main" tabIndex={-1}>{children}</div>
+  return <StaffWorkspace title="Maintenance" home={ticketPath('technician')} section="Assigned jobs" notice={notice} onNotice={setNotice}
+    actions={<button className="admin-secondary" onClick={() => setNotifications(true)}>Notifications{unread > 0 ? ' (' + unread + ')' : ''}</button>}>
+    <div className="maintenance-live">{children}</div>
     {notifications && <ResidentDialog title="Notifications" footerNote="" onClose={() => setNotifications(false)}>
       <MaintenanceNotifications role="technician" onNavigate={() => setNotifications(false)} />
     </ResidentDialog>}
-  </main>
+  </StaffWorkspace>
 }
 
 function TicketList({ role }: { role: MaintenanceRole }) {

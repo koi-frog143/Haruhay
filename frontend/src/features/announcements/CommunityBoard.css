@@ -52,7 +52,7 @@
 
 .community-recent { margin-top: 37px; }
 .community-section-heading { display: flex; align-items: center; justify-content: space-between; }
-.community-section-heading h2 { margin: 0; color: #203c53; font-size: 18px; line-height: 26px; }
+.community-section-heading h2 { margin: 0; color: var(--ink); font-size: 18px; line-height: 26px; }
 .community-section-heading button { padding: 4px 11px; background: transparent; color: var(--blue); font-size: 12px; font-weight: 600; line-height: 18px; }
 .community-section-heading button:hover { text-decoration: underline; }
 .community-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 25px; margin-top: 25px; }

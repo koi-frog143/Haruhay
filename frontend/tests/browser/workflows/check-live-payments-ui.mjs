@@ -111,14 +111,19 @@ try {
   })
   await b.check('Owner reviews with the keyboard, confirms verification, and credits a partial payment',async()=>{
     await login(owner,password)
-    await showReview(firstRef)
+    await b.navigate('/admin/dashboard')
+    await b.click('a[href="#/admin/payments/approvals?payment=' + initial.id + '"]')
+    await text(firstRef)
     await text('Open private proof')
+    await text('Balance after approval')
+    const afterApproval = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 }).format(bill.total - initial.amount)
+    assert.equal(await b.evaluate('document.querySelector(".editorial-payment-impact dl > div:last-child dd")?.textContent'), afterApproval)
     await button('Approve payment','dialog')
     await text('Confirm you checked')
     await b.click('dialog input[type=checkbox]')
     await b.tab()
     assert.ok(await b.evaluate('Boolean(document.activeElement.closest("dialog"))'))
-    for (const width of [390,1440]) {
+    for (const width of [390,768,1440]) {
       await b.viewport(width);await geometry();await b.screenshot(width+'-owner-review')
     }
     await button('Approve payment','dialog')
@@ -194,7 +199,7 @@ try {
     assert.equal((await api('/resident/payments/'+initial.id+'/receipt')).data.number,receiptNumber)
     await geometry()
   })
-  await b.finish({ widths:[390,1440], roles:['resident','owner'], billId:bill.id })
+  await b.finish({ widths:[390,768,1440], roles:['resident','owner'], billId:bill.id })
 } catch (error) {
   await b.screenshot('failure').catch(()=>{})
   throw error

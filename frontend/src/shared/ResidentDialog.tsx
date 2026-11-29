@@ -32,11 +32,11 @@ export default function ResidentDialog({ title, eyebrow, onClose, children, foot
     return () => {
       element?.close()
       queueMicrotask(() => {
-        if (previous instanceof HTMLElement && previous.isConnected && !previous.closest('[inert]')) previous.focus()
+        if (previous instanceof HTMLElement && previous !== document.body && previous.isConnected && previous.getClientRects().length && !previous.closest('[inert]')) previous.focus()
         else {
           const menu = document.querySelector<HTMLElement>('.resident-menu-button, .admin-menu-button')
           if (menu?.getClientRects().length) menu.focus()
-          else document.querySelector<HTMLElement>('#resident-main, #admin-main, .guard-header button')?.focus()
+          else document.querySelector<HTMLElement>('#resident-main, #admin-main, #staff-main')?.focus()
         }
       })
     }

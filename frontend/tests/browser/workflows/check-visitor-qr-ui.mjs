@@ -21,7 +21,7 @@ async function button(label,scope=''){
   await b.evaluate('(()=>{const e='+condition+';e.focus();e.click()})()')
   await b.pause()
 }
-async function login(email,password){await b.navigate('/login');await api('/auth/logout',{});await b.reload();await wait('Boolean(document.querySelector("input[name=password]"))');await b.fill('input[name=email]',email);await b.fill('input[name=password]',password);await b.submit('form');await wait('Boolean(document.querySelector(".admin-heading,.resident-page-heading,.guard-shell"))')}
+async function login(email,password){await b.navigate('/login');await api('/auth/logout',{});await b.reload();await wait('Boolean(document.querySelector("input[name=password]"))');await b.fill('input[name=email]',email);await b.fill('input[name=password]',password);await b.submit('form');await wait('Boolean(document.querySelector(".admin-heading,.resident-page-heading,.staff-workspace"))')}
 async function geometry(){await wait('[...document.images].every(i=>i.complete&&i.naturalWidth>0)');assert.equal(await b.evaluate('document.documentElement.scrollWidth>innerWidth+1'),false)}
 async function records(isStaff=false){return (await api('/logbook/records'+(isStaff?'?property='+property:''))).data}
 async function readQr(){

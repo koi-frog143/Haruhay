@@ -27,8 +27,8 @@ export default function AdminApp() {
   if (path === '/admin/maintenance') return <LiveMaintenance role="owner" />
   if (path.startsWith('/admin/maintenance/')) return <LiveMaintenance role="owner" id={recordId('/admin/maintenance/')} />
   if (path === '/admin/holding-station') return <HoldingStation admin />
-  if (path === '/admin/billing') return <AdminBilling />
-  if (path === '/admin/payments/approvals') return <LivePaymentApprovals residentId={residentId} />
+  if (path === '/admin/billing') return <AdminBilling billId={new URLSearchParams(query).get('bill') ?? ''} />
+  if (path === '/admin/payments/approvals') return <LivePaymentApprovals residentId={residentId} paymentId={new URLSearchParams(query).get('payment') ?? ''} />
   if (path.startsWith('/admin/payments/receipt/')) return <PaymentReceipt role="owner" id={recordId('/admin/payments/receipt/')} />
   if (path === '/admin/announcements') return <LiveAnnouncements />
   if (path === '/admin/support') return <OwnerSupportInbox />

@@ -4,7 +4,7 @@
   grid-template-columns: 264px minmax(0, 1fr);
   overflow: clip;
   border-radius: 22px;
-  background: #f3f9fd;
+  background: var(--mist);
   color: var(--ink);
 }
 
@@ -53,7 +53,7 @@
   text-align: left;
 }
 .resident-nav > a:hover,
-.resident-nav > button:hover { background: #f3f9fd; color: var(--ink); text-decoration: none; }
+.resident-nav > button:hover { background: var(--mist); color: var(--ink); text-decoration: none; }
 .resident-nav > a.active,
 .resident-nav > button.active { background: var(--powder); color: var(--ink); font-weight: 700; }
 .resident-nav img { flex: 0 0 21px; }
@@ -194,7 +194,7 @@
 
 .resident-explore { margin-top: 19px; }
 .resident-section-heading { display: flex; align-items: center; justify-content: space-between; max-width: calc(100% - 429px); }
-.resident-section-heading h2 { margin: 0; color: #203c53; font-size: 18px; line-height: 26px; }
+.resident-section-heading h2 { margin: 0; color: var(--ink); font-size: 18px; line-height: 26px; }
 .resident-section-heading button { padding: 4px; background: transparent; color: var(--blue); font-size: 12px; font-weight: 600; }
 .resident-services-layout { display: grid; grid-template-columns: minmax(0, 1fr) 182px; gap: 16px; margin-top: 18px; }
 .resident-service-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
@@ -203,8 +203,8 @@
 .resident-service-card strong { margin-top: 14px; font-size: 16px; line-height: 23px; }
 .resident-service-card > span:last-child { margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 18px; }
 .resident-heads-up { display: flex; min-width: 0; min-height: 189px; flex-direction: column; align-items: flex-start; margin-top: -20px; padding: 20px 14px; border-radius: 17px; }
-.resident-heads-up > strong { color: #203c53; font-size: 17px; line-height: 25px; }
-.resident-due-date { display: inline-flex; min-width: 95px; min-height: 31px; align-items: center; justify-content: center; margin-top: 21px; border-radius: 15px; background: #fff2df; color: #a26a2c; font-size: 11px; font-weight: 600; }
+.resident-heads-up > strong { color: var(--ink); font-size: 17px; line-height: 25px; }
+.resident-due-date { display: inline-flex; min-width: 95px; min-height: 31px; align-items: center; justify-content: center; margin-top: 21px; border-radius: 15px; background: var(--warning-bg); color: var(--warning-ink); font-size: 11px; font-weight: 600; }
 .resident-heads-up b { margin-top: 11px; font-size: 15px; line-height: 22px; }
 .resident-heads-up > span:last-child { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 18px; }
 

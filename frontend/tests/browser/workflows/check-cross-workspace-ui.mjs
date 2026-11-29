@@ -58,7 +58,7 @@ async function login(email, password, destination) {
   await b.submit('form[aria-label="Sign in to your account"]')
   await wait(`location.hash === ${JSON.stringify('#' + destination)}`)
   const workspace = destination.startsWith('/resident') ? '.resident-workspace'
-    : destination.startsWith('/admin') ? '.admin-workspace' : '.guard-shell'
+    : destination.startsWith('/admin') ? '.admin-workspace' : '.staff-workspace'
   await wait(`Boolean(document.querySelector(${JSON.stringify(workspace)}))`)
 }
 async function closeDialog() {
@@ -66,9 +66,9 @@ async function closeDialog() {
   assert.equal(await b.evaluate('Boolean(document.querySelector("dialog[open]"))'), false, 'A successfully saved conversation should close without an unsaved-changes warning.')
 }
 async function support() {
-  await wait('Boolean(document.querySelector("button.resident-support"))')
+  await wait('Boolean(document.querySelector("button.resident-support-link"))')
   if (await b.evaluate('innerWidth < 981')) await b.click('.resident-menu-button')
-  await b.click('button.resident-support')
+  await b.click('button.resident-support-link')
   await text('My support requests')
 }
 const noOverflow = async () => assert.equal(await b.evaluate('document.documentElement.scrollWidth > innerWidth + 1'), false)

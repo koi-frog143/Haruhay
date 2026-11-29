@@ -29,7 +29,7 @@ const retiredAuthRoutes = new Map([
 function currentScreen(): Route {
   const route = window.location.hash.replace('#', '')
   if (route === '/guard/logbook') return 'guard'
-  if (route.split('?')[0] === '/login' || route === '/register') return 'account'
+  if (['/login', '/register'].includes(route.split('?')[0])) return 'account'
   if (route === '/account' || route.startsWith('/account/')) return 'account'
   if (route === '/admin' || route.startsWith('/admin/')) return 'admin'
   if (route === '/resident/holding-station') return 'resident-holding'
