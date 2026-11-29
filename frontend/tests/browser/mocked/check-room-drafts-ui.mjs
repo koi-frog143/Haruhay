@@ -12,7 +12,8 @@ try{
     const room=id=>({id,property_id:'draft-property',property_name:'Draft property',label:id,capacity:1,room_type:'PRIVATE',terms_version:Number(sessionStorage.getItem('test-listing-version')||1),description:'Saved description',published:false,accepting_applications:false,pricing_basis:'PER_PERSON',monthly_rent:2500,applicant_monthly_quote:null,security_deposit:0,advance_months:1,inclusions:'Desk',house_rules:'Quiet hours',charges:[],available:1});
     window.fetch=async(url,init={})=>{const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
       if(url==='/api/account')return json({id:sessionStorage.getItem('test-owner')||'draft-owner',email:'draft@example.test',full_name:'Draft Owner',contact:'',role:'OWNER',email_verified:true});
-      if(url==='/api/owner/bills'||url==='/api/resident/bills')return json([]);if(url==='/api/owner/admissions')return json([]);
+      if(['/api/owner/bills','/api/owner/payments','/api/owner/admissions'].includes(url))return json([]);
+      if(url==='/api/owner/payment-collections')return json({period:'2026-11',months:{},outstanding:0});
       if(url==='/api/owner/properties')return json([{id:'draft-property',name:'Draft property'}]);
       if(url==='/api/owner/rooms')return json([room('room-one'),room('room-two')]);
       if(url==='/api/auth/csrf')return json({headerName:'X-CSRF-TOKEN',token:'draft-test'});

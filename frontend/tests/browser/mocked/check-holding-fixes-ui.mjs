@@ -21,6 +21,8 @@ try{
       if(url==='/api/auth/csrf')return json({headerName:'X-CSRF-TOKEN',token:'test'});
       if(['/api/account/admissions','/api/owner/admissions'].includes(url))return json([app]);
       if(url==='/api/owner/properties')return json([{id:'property',name:'Test property'}]);
+      if(url==='/api/owner/payment-collections')return json({period:'2026-11',months:{},outstanding:0});
+      if(['/api/owner/payments','/api/resident/payments'].includes(url))return json([]);
       if(url==='/api/public/properties'||url==='/api/owner/rooms'||url==='/api/owner/bills'||url==='/api/resident/bills'||url==='/api/owner/holding-inquiries')return json([]);
       if(url==='/api/resident/holding-items'||url==='/api/owner/holding-items'){
         if(window.delayHolding)return new Promise((resolve,reject)=>{window.finishHolding=()=>resolve(json([row]));window.failHolding=()=>reject(Error('Old request failed'))});

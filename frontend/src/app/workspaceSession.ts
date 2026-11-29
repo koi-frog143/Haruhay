@@ -6,7 +6,7 @@ export type MonthlyBill = {
   application_balance: number; application_total: number; application_paid: number
   account_balance: number; account_total: number; account_paid: number
 }
-import { api } from '../features/auth/registrationApi'
+import { api, ApiError } from '../features/auth/registrationApi'
 import { clearVisitorRecords, loadVisitorRecords } from '../features/visitors/visitorApi'
 import { refreshMaintenance } from '../features/maintenance/maintenanceApi'
 import type { Account, Admission, Property, Room } from '../features/auth/registrationApi'
@@ -20,7 +20,19 @@ export type WorkspaceSession = {
 let session: WorkspaceSession | null = null
 let sessionGeneration = 0
 let billingGeneration = 0
+let lastWorkspaceLoad = 0
+let workspaceRequest: Promise<WorkspaceSession> | null = null
+const WORKSPACE_FRESHNESS_MS = 30_000
+
 export function getWorkspaceSession() { return session }
+export function subscribeWorkspaceSession(listener: () => void) {
+  window.addEventListener('haruhay-workspace-changed', listener)
+  window.addEventListener('haruhay-workspace-data-updated', listener)
+  return () => {
+    window.removeEventListener('haruhay-workspace-changed', listener)
+    window.removeEventListener('haruhay-workspace-data-updated', listener)
+  }
+}
 export function hasActiveStay(applications: Admission[]) { return applications.some(a => a.tenancy_status === 'ACTIVE') }
 export function hasEndedStay(applications: Admission[]) { return applications.some(a => a.tenancy_status === 'ENDED') }
 export function hasPendingApplication(applications: Admission[]) {
@@ -30,8 +42,28 @@ export function workspaceStorageKey(key: string) { return 'haruhay-live-ui-v1:' 
 function notifyWorkspaceChanged() {
   window.dispatchEvent(new CustomEvent('haruhay-workspace-changed', { detail: { accountId: session?.account.id ?? null } }))
 }
-export async function loadWorkspaceSession(account?: Account) {
+export function ensureWorkspaceSession() {
+  if (workspaceRequest) return workspaceRequest
+  if (session && Date.now() - lastWorkspaceLoad < WORKSPACE_FRESHNESS_MS) return Promise.resolve(session)
+  return loadWorkspaceSession()
+}
+
+export function loadWorkspaceSession(account?: Account) {
   const version = ++sessionGeneration
+  const request = fetchWorkspaceSession(version, account).catch(error => {
+    if (version === sessionGeneration && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      clearWorkspaceSession()
+    }
+    throw error
+  }).finally(() => {
+    if (workspaceRequest === request) workspaceRequest = null
+  })
+  workspaceRequest = request
+  return request
+}
+
+async function fetchWorkspaceSession(version: number, account?: Account) {
+  const billingAtStart = billingGeneration
   const identity = account || await api<Account>('/account')
   const owner = identity.role === 'OWNER'
   const staff = identity.role === 'GUARD' || identity.role === 'TECHNICIAN'
@@ -48,24 +80,37 @@ export async function loadWorkspaceSession(account?: Account) {
     hasBilling ? api<Payment[]>(paymentPath(role)) : Promise.resolve([]),
     owner ? api<Collections>('/owner/payment-collections') : Promise.resolve(null),
   ])
+  const billingResults = [billsResult, paymentsResult, collectionsResult]
+  for (const result of billingResults) {
+    if (result.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 401) {
+      throw result.reason
+    }
+  }
   const next: WorkspaceSession = {
     account: identity, applications, properties, rooms,
     bills: billsResult.status === 'fulfilled' ? billsResult.value : [],
     payments: paymentsResult.status === 'fulfilled' ? paymentsResult.value : [],
     collections: collectionsResult.status === 'fulfilled' ? collectionsResult.value : null,
-    paymentError: [billsResult, paymentsResult, collectionsResult].some(result => result.status === 'rejected')
+    paymentError: billingResults.some(result => result.status === 'rejected')
       ? 'Some billing records could not be loaded. Refresh billing and try again.' : '',
   }
   if (version !== sessionGeneration) return next
-  if (session?.account.id !== identity.id || (!activeStay && !owner && !staff)) clearVisitorRecords()
-  session = next
-  notifyWorkspaceChanged()
+  const previous = session
+  const accountChanged = previous?.account.id !== identity.id || previous.account.role !== identity.role
+  if (!activeStay && !owner && !staff) clearVisitorRecords()
+  // A payment action can refresh the ledger while this background request is in flight.
+  const updated = previous && !accountChanged && billingGeneration !== billingAtStart
+    ? { ...next, bills: previous.bills, payments: previous.payments, collections: previous.collections, paymentError: previous.paymentError }
+    : next
+  session = updated
+  lastWorkspaceLoad = Date.now()
+  if (accountChanged) notifyWorkspaceChanged()
+  window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
   await Promise.all([
     owner || activeStay ? loadVisitorRecords().catch(() => null) : Promise.resolve(),
     owner || identity.role === 'TECHNICIAN' || activeStay ? refreshMaintenance() : Promise.resolve(),
   ])
-  if (version === sessionGeneration) window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
-  return session
+  return updated
 }
 export async function refreshPaymentRecords() {
   const workspace = getWorkspaceSession()
@@ -99,6 +144,8 @@ export async function signOutWorkspace() {
 }
 export function clearWorkspaceSession() {
   sessionGeneration++
+  workspaceRequest = null
+  lastWorkspaceLoad = 0
   clearVisitorRecords()
   session = null
   notifyWorkspaceChanged()
