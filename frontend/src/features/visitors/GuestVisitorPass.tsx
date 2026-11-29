@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../auth/registrationApi'
 import { philippineTime } from './visitorApi'
 import type { GuestPass } from './visitorApi'
-import logo from '../landing/landing-artwork.json'
+import WorkspaceBrand from '../../shared/WorkspaceBrand'
 import './LiveLogbook.css'
 
 export function VisitorPassCard({ pass }: { pass: GuestPass }) {
@@ -81,7 +81,7 @@ export default function GuestVisitorPass({ shareToken }: { shareToken: string })
   }, [shareToken, retry])
 
   return <main className="visitor-guest-page">
-    <header><img src={logo.HaruhayFinalWebFallbackMark} alt="" width="40" height="40" /><strong>Haruhay</strong></header>
+    <header><WorkspaceBrand /><span>Guest pass</span></header>
     <section className="visitor-card" aria-labelledby="guest-pass-title">
       <h1 id="guest-pass-title" className="visually-hidden">Visitor pass</h1>
       {pass ? <VisitorPassCard pass={pass} /> : error

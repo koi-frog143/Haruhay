@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../auth/registrationApi'
-import { getWorkspaceSession, signOutWorkspace } from '../../app/workspaceSession'
+import { getWorkspaceSession } from '../../app/workspaceSession'
 import { downloadCsv } from '../../shared/workspaceStore'
 import { clearVisitorRecords, loadVisitorRecords, philippineDate, philippineTime, philippineToday, visitLabel, visitLabels } from './visitorApi'
 import type { Host,LogProperty,SharedPass,VisitorRecord,VisitState } from './visitorApi'
@@ -12,7 +12,7 @@ import PropertyStaffRoster from '../settings/PropertyStaffRoster'
 import RecordResidentMovement from '../access/RecordResidentMovement'
 import { useFormFeedback } from '../../shared/FormFeedback'
 import { ShareVisitorLink, VisitorPassCard } from './GuestVisitorPass'
-import logo from '../landing/landing-artwork.json'
+import StaffWorkspace from '../../shared/StaffWorkspace'
 const VisitorScanner=lazy(()=>import('./VisitorScanner'))
 import './LiveLogbook.css'
 
@@ -21,10 +21,7 @@ type History={event:string;occurred_at:string;actor:string;reason:string|null}
 const queueIcons={PENDING:'icon-users-metric.svg',EXPECTED:'icon-book-nav.svg',CHECKED_IN:'icon-user-nav.svg',CHECKED_OUT:'icon-shield.svg'}
 const message=(e:unknown)=>e instanceof Error?e.message:'Unable to save. Check your connection and try again.'
 function Frame({staff,guard,notice,setNotice,children}:{staff:boolean;guard:boolean;notice:string;setNotice:(s:string)=>void;children:ReactNode}){
-  if(guard)return <main className="guard-shell"><header className="guard-header">
-    <div className="guard-brand"><img src={logo.HaruhayFinalWebFallbackWordmark} width="156" height="42" alt="Haruhay"/><strong>Front desk</strong></div>
-    <div><span>{getWorkspaceSession()?.account.full_name}</span><button className="admin-secondary" onClick={()=>void signOutWorkspace().catch(e=>setNotice(message(e)))}>Sign out</button></div>
-  </header>{notice&&<div className="ux-toast" role="status">{notice}<button className="admin-link-button" onClick={()=>setNotice('')}>Dismiss</button></div>}{children}</main>
+  if (guard) return <StaffWorkspace title="Front desk" home="#/guard/logbook" section="Visitor logbook" notice={notice} onNotice={setNotice}>{children}</StaffWorkspace>
   return staff?<AdminLayout active="Visitor logbook" node="18:2055" notice={notice} onDismissNotice={()=>setNotice('')}>{children}</AdminLayout>:<ResidentLayout activeSection="Logbook" breadcrumb="Logbook" notice={notice} onNotice={setNotice} onDismissNotice={()=>setNotice('')}>{children}</ResidentLayout>
 }
 export default function LiveLogbook({staff=false,register=false,residentId=''}:{staff?:boolean;register?:boolean;residentId?:string}){

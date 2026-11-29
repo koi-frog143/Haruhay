@@ -48,7 +48,7 @@
 .access-table col:nth-child(3) { width: 23.5%; }
 .access-table col:nth-child(4) { width: 22.7%; }
 .access-table col:nth-child(5) { width: 20.3%; }
-.access-table thead { background: #f3f9fd; }
+.access-table thead { background: var(--mist); }
 .access-table thead tr { height: 51px; }
 .access-table th,
 .access-table td { padding: 0 14px; text-align: left; }
@@ -64,7 +64,7 @@
 .access-table tbody tr { height: 70px; }
 .access-table tbody tr:not(:last-child) { border-bottom: 1px solid var(--line); }
 .access-table tbody th {
-  color: #203c53;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
@@ -77,8 +77,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 15px;
-  background: #e5f3ef;
-  color: #347867;
+  background: var(--success-bg);
+  color: var(--success-ink);
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;

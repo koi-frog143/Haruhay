@@ -36,12 +36,27 @@ async function login(address, secret) {
 }
 async function logout() { assert.equal((await api('/auth/logout', {})).status, 204); await navigate('/login'); await text('Welcome back') }
 async function signup(address) {
-  await navigate('/register'); await text('Create your account')
+  const browse = address === email
+  await navigate(browse ? '/register?browse=1' : '/register')
+  await text(browse ? 'Rooms you can apply for' : 'Create your account')
   await until('document.querySelector("select[name=propertyId]")?.options.length>1', 'property available')
+  const propertyId = await evaluate('document.querySelector("select[name=propertyId]").options[1].value')
+  await fill('select[name=propertyId]', propertyId)
+  if (browse) {
+    assert.equal(await evaluate('document.querySelector(".editorial-account-fields").hidden'), true)
+    await button('See room details')
+    await text('Rent and move-in costs')
+    await text('Known move-in subtotal')
+    await button('Apply for this room')
+    await text('Create your account')
+    await until('document.activeElement.id === "live-auth-title"', 'focus on application heading')
+  } else {
+    await until('Boolean(document.querySelector(".room-card .admin-primary"))','room cards')
+    await b.click('.room-card .admin-primary')
+  }
   await fill('input[name=fullName]', 'Browser Resident'); await fill('input[name=contact]', '09171234567')
   await fill('input[name=email]', address); await fill('input[name=password]', residentPassword)
-  const propertyId = await evaluate('document.querySelector("select[name=propertyId]").options[1].value')
-  await fill('select[name=propertyId]', propertyId); await until('Boolean(document.querySelector(".room-card .admin-primary"))','room cards'); await b.click('.room-card .admin-primary');await b.click('input[name=acceptedTerms]'); await submit('form[aria-label="Create your account"]'); await text('Your application is on its way')
+  await b.click('input[name=acceptedTerms]'); await submit('form[aria-label="Create your account"]'); await text('Your application is on its way')
 }
 async function verifyAccount(address) {
   await login(address, residentPassword)
@@ -55,12 +70,12 @@ async function verifyAccount(address) {
 async function reviewNotes(reason) { await fill('dialog textarea[name=reason]', reason); await submit('dialog form'); await until('!document.querySelector("dialog")', 'review saved') }
 let propertyId, roomId, applicantId, appId
 try {
-  await viewport(1440); await navigate('/login'); await api('/auth/logout', {}); await navigate('/login')
+  await viewport(1440); await navigate('/login'); await api('/auth/logout', {}); await b.reload()
   await check('Canonical login uses Figma branding and real sign-in', async () => {
-    await text('Welcome back'); assert.equal(await evaluate('Boolean(document.querySelector(".welcome-panel .brand-mark"))'), true)
+    await text('Welcome back'); assert.equal(await evaluate('Boolean(document.querySelector(".editorial-account-header .workspace-brand"))'), true)
     const assets = await evaluate('[...document.images].map(i=>({src:i.getAttribute("src"),loaded:i.complete&&i.naturalWidth>0,w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height}))')
-    assert.ok(assets.every(a => a.loaded)); assert.equal(assets.find(a => a.src.includes('FallbackMark')).w, 56)
-    assert.equal(assets.find(a => a.src.includes('FallbackWordmark')).w, 172)
+    assert.ok(assets.every(a => a.loaded)); assert.equal(assets.find(a => a.src.includes('FallbackMark')).w, 32)
+    assert.equal(assets.find(a => a.src.includes('FallbackWordmark')).w, 96)
     await screenshot('1440-login')
   })
   await check('Signup starts empty and never offers fake properties', async () => {
@@ -121,7 +136,9 @@ try {
     await text('Pending owner approval'); assert.equal((await api('/account/admissions')).data.length, 1)
   })
   await check('Owner approval immediately starts tenancy without a second verification', async () => {
-    await logout(); await login(owner, password); await button('Review & approve');
+    await logout(); await login(owner, password); await navigate('/admin/dashboard')
+    await b.click('a[href^="#/admin/applications?application="]')
+    await text('Approve room assignment')
     assert.equal(await evaluate('document.querySelector("dialog input[name=roomId]").value'),roomId); await reviewNotes('Room agreement and identity reviewed');
     await text('Active tenancy');
     const r=(await api('/owner/rooms')).data[0]; assert.equal(r.held,0); assert.equal(r.active,1);

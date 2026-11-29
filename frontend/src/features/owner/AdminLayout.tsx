@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AdminIcon } from './AdminUI'
 import ResidentDialog from '../../shared/ResidentDialog'
+import WorkspaceBrand from '../../shared/WorkspaceBrand'
 import MaintenanceNotifications from '../maintenance/MaintenanceNotifications'
 import { maintenanceSnapshot } from '../maintenance/maintenanceApi'
 import { getResidents } from './residentsData'
@@ -13,22 +14,22 @@ import { useWorkspaceData } from '../../shared/workspaceStore'
 import { getSettings } from '../settings/settingsData'
 
 export type AdminSection = 'Dashboard' | 'Residents' | 'Visitor logbook' | 'Maintenance' | 'Holding station' | 'Billing & payments' | 'Announcements' | 'Settings' | 'Applications' | 'Property & rooms' | 'Support'
-const navigation: Array<{ label: AdminSection; href: string; icon: string }> = [
-  { label: 'Dashboard', href: '#/admin/dashboard', icon: 'imgIconHome' }, { label: 'Residents', href: '#/admin/residents', icon: 'imgIconUsers' }, { label: 'Visitor logbook', href: '#/admin/logbook', icon: 'imgIconBook' }, { label: 'Maintenance', href: '#/admin/maintenance', icon: 'imgIconWrench' }, { label: 'Holding station', href: '#/admin/holding-station', icon: 'imgIconBox' }, { label: 'Billing & payments', href: '#/admin/billing', icon: 'imgIconWallet' }, { label: 'Announcements', href: '#/admin/announcements', icon: 'imgIconMegaphone' }, { label: 'Settings', href: '#/admin/settings', icon: 'imgIconSettings' },
+const navigation: { label: AdminSection; title?: string; href: string }[] = [
+  { label: 'Dashboard', title: 'Overview', href: '#/admin/dashboard' },
+  { label: 'Applications', href: '#/admin/applications' },
+  { label: 'Residents', href: '#/admin/residents' },
+  { label: 'Property & rooms', href: '#/admin/property' },
+  { label: 'Billing & payments', href: '#/admin/billing' },
+  { label: 'Visitor logbook', href: '#/admin/logbook' },
+  { label: 'Maintenance', href: '#/admin/maintenance' },
+  { label: 'Holding station', title: 'Holding Station', href: '#/admin/holding-station' },
+  { label: 'Announcements', href: '#/admin/announcements' },
+  { label: 'Support', href: '#/admin/support' },
+  { label: 'Settings', href: '#/admin/settings' },
 ]
 type Props = { active: AdminSection; node: string; children: ReactNode; notice?: string; onDismissNotice?: () => void }
 export default function AdminLayout({ active, node, children, notice = '', onDismissNotice }: Props) {
-  const live = getWorkspaceSession()
-  const items: typeof navigation = [...navigation,
-    { label: 'Applications', href: '#/admin/applications', icon: 'imgIconUsers' },
-    { label: 'Property & rooms', href: '#/admin/property', icon: 'imgIconSettings' },
-    { label: 'Support', href: '#/admin/support', icon: 'imgIconBook' },
-  ]
-  const groups: { title: string; links: AdminSection[] }[] = [
-    { title: 'Overview', links: ['Dashboard', 'Applications', 'Residents'] },
-    { title: 'Operations', links: ['Visitor logbook', 'Maintenance', 'Holding station', 'Billing & payments', 'Support'] },
-    { title: 'Property', links: ['Property & rooms', 'Announcements', 'Settings'] },
-  ]
+  const live = useWorkspaceData(getWorkspaceSession)
   const [liveError, setLiveError] = useState('')
   const signout = async (event: React.MouseEvent<HTMLAnchorElement>) => { event.preventDefault(); try { await signOutWorkspace() } catch { setLiveError('Unable to sign out. Please try again.') } }
   const [navOpen, setNavOpen] = useState(false)
@@ -52,7 +53,7 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
     { title: `${requests.filter(request => request.status === 'Pending review').length} pending visitor requests`, detail: 'Open the visitor logbook to review', href: '#/admin/logbook' },
   ]
   const entries = [
-    ...items.map(item => ({ title: item.label, detail: 'Admin workspace', href: item.href })),
+    ...navigation.map(item => ({ title: item.title ?? item.label, detail: 'Owner workspace', href: item.href })),
     ...residents.map(resident => ({ title: resident.fullName, detail: `${resident.id} Â· Room ${resident.room}`, href: `#/admin/residents/${resident.id}` })),
     ...tickets.map(ticket => ({ title: ticket.title, detail: `${ticket.ticketNumber ?? ticket.id} Â· ${ticket.workflowStatus ?? ticket.status}`, href: `#/admin/maintenance/${ticket.id}` })),
   ]
@@ -74,22 +75,45 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
     window.addEventListener('keydown', trap)
     return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', trap); trigger?.focus() }
   }, [navOpen, narrow])
-  return <main className="admin-shell">
+  return <main className="admin-shell" data-design-node={node}>
     <a className="ux-skip" href="#admin-main" onClick={event => { event.preventDefault(); document.getElementById('admin-main')?.focus() }}>Skip to content</a>
     <button className={'admin-backdrop ' + (navOpen ? 'is-open' : '')} tabIndex={-1} aria-hidden={!navOpen} aria-label="Close admin navigation" onClick={() => setNavOpen(false)} />
     <aside ref={sidebar} id="admin-navigation" className={'admin-sidebar ' + (navOpen ? 'is-open' : '')} inert={narrow && !navOpen} aria-label="Administrator navigation">
-      <a className="admin-brand" href="#/admin/dashboard" aria-label="Haruhay administrator home"><AdminIcon node={node} name="imgHaruhayFinalWebFallbackMark" /><AdminIcon node={node} name="imgHaruhayFinalWebFallbackWordmark" /></a>
-      <nav aria-label="Admin workspace">{groups.map(group => <ul className="ux-nav-group" key={group.title}>
-        <li><p>{group.title}</p></li>
-        {group.links.map(label => {
-          const item = items.find(link => link.label === label)
-          return item && <li key={label}><a className={label === active ? 'active' : ''} aria-current={label === active ? 'page' : undefined} href={item.href} onClick={() => setNavOpen(false)}><AdminIcon node={node} name={item.icon} />{label}</a></li>
-        })}
-      </ul>)}</nav>
-      <div className="admin-sidebar-footer"><a href="#/login" onClick={signout}>Sign out</a><button className="admin-support" onClick={() => { setPanel('support'); setNavOpen(false) }}><span><AdminIcon node={node} name="imgIconShield" /><strong>Here for you, always.</strong></span><small>Need support? Talk to our team.</small></button></div>
+      <WorkspaceBrand className="admin-brand" href="#/admin/dashboard" />
+      <nav aria-label="Admin workspace">
+        <p className="workspace-rail-label">Owner workspace</p>
+        <ul className="ux-nav-group">
+          {navigation.map(item => <li key={item.label}><a className={item.label === active ? 'active' : ''} aria-current={item.label === active ? 'page' : undefined} href={item.href} onClick={() => setNavOpen(false)}>{item.title ?? item.label}</a></li>)}
+        </ul>
+      </nav>
+      <div className="admin-sidebar-footer">
+        <button className="admin-link-button" onClick={() => { setPanel('support'); setNavOpen(false) }}>Property support</button>
+        <a href="#/login" onClick={signout}>Sign out</a>
+      </div>
     </aside>
     <section className="admin-workspace" inert={narrow && navOpen}>
-      <header className="admin-topbar"><button className="admin-menu-button" ref={menu} aria-label="Open admin navigation" aria-expanded={navOpen} aria-controls="admin-navigation" onClick={() => setNavOpen(true)}><span /><span /><span /></button><p>Administration / {active}</p><div className="admin-topbar-actions"><form className="admin-search" role="search" onSubmit={event => { event.preventDefault(); setPanel('search') }}><AdminIcon node={node} name="imgIconSearch" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Haruhay..." aria-label="Search administrator records" /></form><button className="admin-mobile-search" aria-label="Search administrator records" onClick={() => setPanel('search')}><AdminIcon node={node} name="imgIconSearch" /></button><button className="admin-bell" aria-label={maintenanceUnread ? `Admin notifications (${maintenanceUnread} unread)` : 'Admin notifications'} onClick={() => setPanel('notifications')}><AdminIcon node={node} name="imgIconBell" />{maintenanceUnread > 0 && <AdminIcon node={node} name="imgDecorativeCircle" className="admin-notification-dot" />}</button><div className="admin-account-anchor"><button className="admin-account" ref={account} aria-expanded={accountOpen} aria-label="Open administrator account menu" onClick={() => setAccountOpen(!accountOpen)}><span>{live?.account.full_name.split(/\s+/u).map(n => n[0]).slice(0, 2).join('')}</span><strong>{live?.account.full_name ?? 'Account'}</strong></button>{accountOpen && <nav className="admin-account-menu"><a href="#/admin/settings" onClick={() => setAccountOpen(false)}>Settings & permissions</a><a href="#/login" onClick={signout}>Sign out</a></nav>}</div></div></header>
+      <header className="admin-topbar">
+        <WorkspaceBrand className="workspace-mobile-brand" href="#/admin/dashboard" />
+        <p>Owner workspace</p>
+        <div className="admin-topbar-actions">
+          <form className="admin-search" role="search" onSubmit={event => { event.preventDefault(); setPanel('search') }}>
+            <AdminIcon name="imgIconSearch" />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Haruhay" aria-label="Search administrator records" />
+          </form>
+          <button type="button" className="admin-mobile-search" aria-label="Search administrator records" onClick={() => setPanel('search')}><AdminIcon name="imgIconSearch" /></button>
+          <button type="button" className="admin-bell" aria-label={maintenanceUnread ? `Admin notifications (${maintenanceUnread} unread)` : 'Admin notifications'} onClick={() => setPanel('notifications')}>
+            <AdminIcon name="imgIconBell" />{maintenanceUnread > 0 && <AdminIcon name="imgDecorativeCircle" className="admin-notification-dot" />}
+          </button>
+          <span className="workspace-property">{(live?.properties.length ?? 0) > 1 ? 'All properties' : settings.property.name}</span>
+          <div className="admin-account-anchor">
+            <button type="button" className="admin-account" ref={account} aria-expanded={accountOpen} aria-label="Open administrator account menu" onClick={() => setAccountOpen(!accountOpen)}>
+              <span>{live?.account.full_name.trim().split(/\s+/u).map(n => n[0]).slice(0, 2).join('')}</span>
+            </button>
+            {accountOpen && <nav className="admin-account-menu"><a href="#/admin/settings" onClick={() => setAccountOpen(false)}>Settings & permissions</a><a href="#/login" onClick={signout}>Sign out</a></nav>}
+          </div>
+          <button type="button" className="admin-menu-button" ref={menu} aria-label="Open admin navigation" aria-expanded={navOpen} aria-controls="admin-navigation" onClick={() => setNavOpen(true)}>Menu</button>
+        </div>
+      </header>
       <div className="admin-content" id="admin-main" tabIndex={-1}>{liveError && <p role="alert">{liveError}</p>}{children}</div>
       {notice && <div className="admin-toast ux-toast" role="status" aria-live="polite">{notice}<button aria-label="Dismiss message" onClick={onDismissNotice}>Ã—</button></div>}
       {panel && <ResidentDialog title={panel === 'search' ? 'Search Haruhay' : panel === 'notifications' ? 'Admin notifications' : 'Property support'} onClose={() => setPanel(null)}><div className="dialog-body">{panel === 'search' ? <><label>Search pages, residents and tickets<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><p role="status">{query.trim() ? `${results.length} results` : 'Enter a search term.'}</p><ul className="dialog-list">{results.map((item, index) => <li key={index}><a href={item.href} onClick={() => setPanel(null)}>{item.title}</a><small>{item.detail}</small></li>)}</ul></> : panel === 'notifications' ? <><MaintenanceNotifications role="owner" onNavigate={() => setPanel(null)} /><ul className="dialog-list">{attention.map(item => <li key={item.href}><a href={item.href} onClick={() => setPanel(null)}>{item.title}</a><small>{item.detail}</small></li>)}</ul></> : <><p>{settings.property.name}</p><p>{settings.property.contact}</p><p>Contact your property team directly for help.</p><a href="#/admin/settings" onClick={() => setPanel(null)}>Manage property contact details</a></>}</div></ResidentDialog>}

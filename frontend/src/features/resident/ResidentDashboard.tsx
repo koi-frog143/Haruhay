@@ -1,120 +1,93 @@
-import { getCurrentResident } from '../owner/residentsData'
 import { useEffect, useState } from 'react'
-import ResidentLayout from './ResidentLayout'
+import { getWorkspaceSession } from '../../app/workspaceSession'
+import { useWorkspaceData } from '../../shared/workspaceStore'
 import { useHoldingState } from '../holding/holdingData'
 import { getMaintenanceTickets } from '../maintenance/maintenanceData'
-import { getResidentProfile } from './profileData'
-import { getBillingSummary, getVisitorEntries, money } from './residentData'
-import { useWorkspaceData } from '../../shared/workspaceStore'
+import { getCurrentResident } from '../owner/residentsData'
+import { liveVisitorRecords, visitLabel } from '../visitors/visitorApi'
+import ResidentLayout from './ResidentLayout'
 import ResidentTools from './ResidentTools'
 import { ResidentTransferOffers } from './ResidentTenancy'
-
-const asset = (name: string) => `./assets/dashboard/${name}`
-
-const metrics = [
-  { value: '₱3,500', label: 'Upcoming rent', icon: 'icon-wallet-metric.svg', href: '#/resident/payments' },
-  { value: '02', label: 'Items for pickup', icon: 'icon-box-metric.svg', href: '#/resident/holding-station' },
-  { value: '01', label: 'Active maintenance ticket', icon: 'icon-ticket-metric.svg', href: '#/resident/maintenance' },
-  { value: '03', label: 'Recent guest entries', icon: 'icon-book-metric.svg', href: '#/resident/logbook' },
-]
+import { getBillingSummary, money } from './residentData'
 
 const services = [
-  { title: 'Logbook', description: 'Visitors & access history', icon: 'icon-book-service.svg', href: '#/resident/logbook' },
-  { title: 'Maintenance', description: 'Submit service requests', icon: 'icon-wrench-service.svg', href: '#/resident/maintenance' },
-  { title: 'Holding station', description: 'Packages at the desk', icon: 'icon-box-service.svg', href: '#/resident/holding-station' },
-  { title: 'Payments', description: 'Dues & receipts', icon: 'icon-wallet-service.svg', href: '#/resident/payments' },
+  { title: 'Payments', description: 'Bills, payments and receipts', icon: 'icon-wallet-service.svg', href: '#/resident/payments' },
+  { title: 'Maintenance', description: 'Report a repair or track a request', icon: 'icon-wrench-service.svg', href: '#/resident/maintenance' },
+  { title: 'Logbook', description: 'Guest passes and access history', icon: 'icon-book-service.svg', href: '#/resident/logbook' },
+  { title: 'Holding Station', description: 'Packages at the front desk', icon: 'icon-box-service.svg', href: '#/resident/holding-station' },
 ]
 
 export default function ResidentDashboard() {
-  const { state: holdingState, loadError: holdingError } = useHoldingState()
-  const pickupCount = holdingState.items
-    .filter(item => item.status === 'Ready').length
+  const { state: holding, loadError: holdingError } = useHoldingState()
   const [notice, setNotice] = useState('')
   const [servicesOpen, setServicesOpen] = useState(false)
-  const profile = useWorkspaceData(getResidentProfile)
-  const tickets = useWorkspaceData(getMaintenanceTickets)
+  const live = useWorkspaceData(getWorkspaceSession)
+  const tickets = useWorkspaceData(getMaintenanceTickets).filter(ticket => ticket.status !== 'Resolved')
   const bill = useWorkspaceData(getBillingSummary)
-  const visitorEntries = useWorkspaceData(getVisitorEntries)
+  const visit = useWorkspaceData(liveVisitorRecords)[0]
   const resident = useWorkspaceData(getCurrentResident)
-  const hasBillDue = bill.balance > 0 && bill.posted
-  const showPickup = !hasBillDue && pickupCount > 0
-  const values: Record<string, string> = {
-    'Upcoming rent': money(!bill.posted?bill.agreedMonthly:bill.balance),
-    'Items for pickup': holdingError ? '—' : String(pickupCount).padStart(2, '0'),
-    'Active maintenance ticket': String(tickets.filter(ticket => ticket.status !== 'Resolved').length).padStart(2, '0'),
-    'Recent guest entries': String(visitorEntries.length).padStart(2, '0'),
-  }
+  const terms = live?.applications.find(stay => stay.tenancy_status === 'ACTIVE')?.tenancy_offer?.terms
+  const pickupCount = holding.items.filter(item => item.status === 'Ready').length
+  const readyItem = holding.items.find(item => item.status === 'Ready')
+  const due = bill.posted && bill.balance > 0
+  const showPickup = !due && pickupCount > 0
+  const roomNumber = resident.room.replace(/^room\s+/i, '') || resident.room
+  const firstName = resident.fullName.trim().split(/\s+/u)[0]
+  useEffect(() => { document.title = 'Resident dashboard | Haruhay' }, [])
 
-  useEffect(() => {
-    document.title = 'Resident dashboard | Haruhay'
-  }, [])
-
-  function openServices() {
-    setServicesOpen(true)
-  }
-
-  return <ResidentLayout
-    activeSection="Dashboard"
-    breadcrumb="Dashboard"
-    notice={notice}
-    onNotice={setNotice}
-    onDismissNotice={() => setNotice('')}
-  >
+  return <ResidentLayout activeSection="Dashboard" breadcrumb="Dashboard" notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>
     <div className="resident-content">
-      {holdingError && <p className="resident-inline-error" role="alert">{holdingError}</p>}
-      <header className="resident-page-heading">
-        <span>YOUR SPACE&nbsp; / &nbsp;ROOM {resident.room}</span>
-        <h1>Welcome home, {profile.fullName.trim().split(/\s+/u)[0]}!</h1>
-        <p>Another day in a space that cares for you.</p>
+      <header className="resident-page-heading editorial-resident-welcome">
+        <div>
+          {resident.property && <p className="editorial-property-name">{resident.property}</p>}
+          <h1>{firstName ? 'Welcome home, ' + firstName + '!' : 'Welcome home'}</h1>
+          <p>Manage your stay and keep track of what’s happening at home.</p>
+        </div>
+        {roomNumber && <div className="editorial-room-plaque"><span>Room</span><strong>{roomNumber}</strong></div>}
       </header>
-
       <ResidentTransferOffers />
-      <section className="resident-welcome resident-next-task" aria-labelledby="resident-welcome-title">
-        <img className="resident-welcome-stars" src={asset('motif-stars.svg')} width="92" height="114" alt="" />
-        <img className="resident-welcome-heart" src={asset('icon-heart-welcome.svg')} width="45" height="45" alt="" />
-        <h2 id="resident-welcome-title">{hasBillDue ? 'Your next bill' : showPickup ? 'A package is ready for pickup' : 'Your stay at a glance'}</h2>
-        <p>{hasBillDue ? money(bill.balance) + ' due · ' + bill.dueLabel : showPickup ? pickupCount + (pickupCount === 1 ? ' item is' : ' items are') + ' waiting at the Holding Station.' : 'Check your payments, packages, and requests below.'}</p>
-        <a className="admin-primary" href={showPickup ? '#/resident/holding-station' : '#/resident/payments'}>{showPickup ? 'View packages' : 'View payments'}</a>
-      </section>
-
-      <section className="resident-metrics" aria-label="Your stay at a glance">
-        {metrics.map(metric => {
-          const content = <>
-            <span className="resident-card-icon"><img src={asset(metric.icon)} width="24" height="24" alt="" /></span>
-            <strong>{values[metric.label]}</strong>
-            <span>{metric.label==='Upcoming rent'&&!bill.posted?'Agreed monthly charges':metric.label}</span>
-          </>
-          return metric.href
-            ? <a className="resident-metric-card" href={metric.href} key={metric.label}>{content}</a>
-            : <button className="resident-metric-card" type="button" key={metric.label} onClick={openServices}>{content}</button>
-        })}
-      </section>
-
+      <div className="editorial-dashboard editorial-resident-dashboard">
+        <div className="editorial-resident-main">
+          <section className="admin-panel editorial-next-task">
+            <h2>{due ? 'Next up: your bill' : showPickup ? 'Ready for pickup' : 'Your next bill'}</h2>
+            {live?.paymentError ? <p role="alert">{live.paymentError}</p> : due ? <>
+              <span className="editorial-label" data-tone="warning">Due {bill.dueLabel}</span>
+              <strong className="editorial-balance">{money(bill.balance)}</strong>
+              <p>{bill.outstanding > 0 ? 'Total outstanding' : 'Remaining on your ' + bill.period + ' bill'} · {bill.timing}</p>
+            </> : <p>{showPickup ? pickupCount + (pickupCount === 1 ? ' item is' : ' items are') + ' waiting at the Holding Station.' : bill.timing}</p>}
+            <a className="admin-primary" href={showPickup ? '#/resident/holding-station' : '#/resident/payments'}>{showPickup ? 'View packages' : 'View payments'}</a>
+          </section>
+          <section className="admin-panel editorial-attention">
+            <h2>Recent activity</h2>
+            <ul className="editorial-queue">
+              <li><div><h3>Maintenance</h3><p>{tickets[0]?.title || 'No open requests'}</p></div>
+                <a className={tickets[0] ? 'editorial-label' : ''} data-tone="blue" href={tickets[0] ? '#/resident/maintenance/' + encodeURIComponent(tickets[0].id) : '#/resident/maintenance'}>{tickets[0]?.workflowStatus || 'View repairs'}</a></li>
+              <li><div><h3>Holding Station</h3><p>{holdingError || (readyItem ? readyItem.description + ' · Shelf ' + readyItem.slot : 'No packages ready for pickup')}</p></div>
+                <a className={pickupCount ? 'editorial-label' : ''} data-tone="success" href="#/resident/holding-station">{pickupCount ? pickupCount + ' ready for pickup' : 'View packages'}</a></li>
+              <li><div><h3>Visitors</h3><p>{visit?.full_name || 'No visitor requests yet'}</p></div>
+                <a className={visit ? 'editorial-label' : ''} data-tone={visit?.display_status === 'EXPECTED' ? 'success' : 'blue'} href="#/resident/logbook">{visit ? visitLabel(visit) : 'Open logbook'}</a></li>
+            </ul>
+          </section>
+        </div>
+        <section className="admin-panel editorial-stay">
+          <h2>Your stay</h2>
+          <dl>
+            <div><dt>Property</dt><dd>{resident.property || '—'}</dd></div>
+            <div><dt>Room</dt><dd>{resident.room || '—'}</dd></div>
+          </dl>
+          {terms?.house_rules && <details><summary>House rules</summary><p className="room-multiline">{terms.house_rules}</p></details>}
+          <a href="#/resident/profile">View profile</a>
+        </section>
+      </div>
       <section className="resident-explore" aria-labelledby="resident-explore-title">
         <div className="resident-section-heading">
           <h2 id="resident-explore-title">Explore Haruhay</h2>
-          <button type="button" onClick={openServices}>All services <span aria-hidden="true">→</span></button>
+          <button type="button" onClick={() => setServicesOpen(true)}>All services</button>
         </div>
-        <div className="resident-services-layout">
-          <div className="resident-service-grid">
-            {services.map(service => {
-              const content = <>
-                <span className="resident-card-icon service"><img src={asset(service.icon)} width="26" height="26" alt="" /></span>
-                <strong>{service.title}</strong>
-                <span>{service.description}</span>
-              </>
-              return service.href
-                ? <a className="resident-service-card" href={service.href} key={service.title}>{content}</a>
-                : <button className="resident-service-card" type="button" key={service.title} onClick={openServices}>{content}</button>
-            })}
-          </div>
-          {bill.posted && <a className="resident-heads-up" href="#/resident/payments">
-            <strong>Heads up</strong>
-            <span className="resident-due-date">{bill.dueLabel.toUpperCase()}</span>
-            <b>Rent due</b>
-            <span>{bill.timing}</span>
-          </a>}
-        </div>
+        <div className="resident-service-grid">{services.map(service => <a className="resident-service-card" href={service.href} key={service.title}>
+          <span className="resident-card-icon service"><img src={'./assets/dashboard/' + service.icon} width="24" height="24" alt="" /></span>
+          <strong>{service.title}</strong><span>{service.description}</span>
+        </a>)}</div>
       </section>
     </div>
     {servicesOpen && <ResidentTools mode="services" onClose={() => setServicesOpen(false)} />}

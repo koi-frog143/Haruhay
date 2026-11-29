@@ -1,6 +1,6 @@
 import PostMonthlyBill from '../billing/PostMonthlyBill'
-import { getWorkspaceSession, refreshPaymentRecords } from '../../app/workspaceSession'
-import { useState } from 'react'
+import { getWorkspaceSession, loadWorkspaceSession, refreshPaymentRecords } from '../../app/workspaceSession'
+import { useEffect, useState } from 'react'
 import AdminLayout from './AdminLayout'
 import { AdminEmpty, AdminHeading, AdminIcon, AdminMetrics, AdminStatus, AdminTable } from './AdminUI'
 import { ContactResidentDialog, ResidentFilterDialog } from './AdminResidentDialogs'
@@ -9,7 +9,7 @@ import { SettingsDialog } from '../settings/AdminSettings'
 import { getResidents } from './residentsData'
 import { getSettings } from '../settings/settingsData'
 import { getAllMaintenanceTickets } from '../maintenance/maintenanceData'
-import { getAllVisits } from '../visitors/visitorData'
+import { billStatus, paymentDateLabel } from '../billing/paymentApi'
 import { getPropertyBilling, money, periodLabel } from '../billing/billingData'
 import { useHoldingState } from '../holding/holdingData'
 import { manilaInputDate, useWorkspaceData } from '../../shared/workspaceStore'
@@ -22,19 +22,95 @@ function CollectionChart({ node }: { node: string }) {
   return <section className="admin-panel admin-chart"><h2>Collection trend</h2><p>{'Net verified payments'} · {billing.period.slice(0, 4)} · amounts in PHP</p><div className="admin-bars" role="img" aria-label={billing.monthly.map(month => `${month.label}: ${money(month.amount)}`).join(', ')}>{billing.monthly.map(month => <div className="admin-bar-column" key={month.label}><span data-negative={month.amount < 0} style={{ height: `${Math.abs(month.amount) / max * 80}%` }} title={`${month.label}: ${money(month.amount)}`} /><small>{month.label}</small></div>)}</div><span className="visually-hidden">Design reference {node}</span></section>
 }
 export function AdminDashboard() {
+  const live = useWorkspaceData(getWorkspaceSession)
   const residents = useWorkspaceData(getResidents)
   const tickets = useWorkspaceData(getAllMaintenanceTickets)
-  const visits = useWorkspaceData(getAllVisits)
   const { state: holding, loadError: holdingError } = useHoldingState()
-  const billing = useWorkspaceData(getPropertyBilling)
   const [today] = useState(() => manilaInputDate().slice(0, 10))
-  const urgent = tickets.find(ticket => ticket.priority === 'High' && ticket.status !== 'Resolved')
-  return <AdminLayout active="Dashboard" node="18:1676"><AdminHeading eyebrow="PROPERTY OVERVIEW" title="A healthier home, at a glance" description="Manage the details that make Haruhay comfortable for everyone." />{holdingError && <p className="admin-error" role="alert">{holdingError}</p>}<AdminMetrics node="18:1676" items={[
-    { value: residents.length, label: 'Total residents', icon: 'imgIconUsers1', href: '#/admin/residents' },
-    { value: tickets.filter(ticket => ticket.status !== 'Resolved').length, label: 'Open maintenance tickets', icon: 'imgIconWrench1', href: '#/admin/maintenance' },
-    { value: visits.filter(visit => visit.checkedIn.startsWith(today)).length, label: 'Visitor entries today', icon: 'imgIconBook1', href: '#/admin/logbook' },
-    { value: money(billing.outstanding), label: 'Upcoming collections', icon: 'imgIconWallet1', href: '#/admin/billing' },
-  ]} /><div className="admin-two-column"><CollectionChart node="18:1676" /><section className="admin-panel admin-attention"><h2>Requires your attention</h2><p>Updates worth reviewing today</p><a className="admin-attention-link" href={urgent ? `#/admin/maintenance/${urgent.id}` : '#/admin/maintenance'}><span style={{ background: '#fcecef' }}><AdminIcon node="18:1676" name="imgIconZap" /></span><div><strong>{urgent?.title ?? 'No urgent maintenance concerns'}</strong><small>{urgent?.location ?? 'Review all maintenance requests'}</small></div></a><a className="admin-attention-link" href="#/admin/payments/approvals"><span style={{ background: '#fff2df' }}><AdminIcon node="18:1676" name="imgIconWallet2" /></span><div><strong>{billing.pending.length} payments to review</strong><small>Pending verification</small></div></a><a className="admin-attention-link" href="#/admin/holding-station"><span><AdminIcon node="18:1676" name="imgIconBox1" /></span><div><strong>{holdingError ? '—' : holding.items.filter(item => item.status === 'Ready').length} held packages</strong><small>{holdingError || 'Awaiting resident pickup'}</small></div></a></section></div></AdminLayout>
+  const rooms = live?.rooms ?? []
+  const capacity = rooms.reduce((sum, room) => sum + room.capacity, 0)
+  const active = rooms.reduce((sum, room) => sum + room.active, 0)
+  const held = rooms.reduce((sum, room) => sum + room.held, 0)
+  const available = rooms.reduce((sum, room) => sum + Math.max(0, room.capacity - room.active - room.held), 0)
+  const payments = (live?.payments ?? []).filter(payment => payment.status === 'PENDING')
+  const overdue = (live?.bills ?? []).filter(bill => bill.balance > 0 && (bill.billing_grace_through || bill.due_date) < today)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+  const applications = (live?.applications ?? []).filter(application => application.status === 'PENDING_APPROVAL')
+  const urgent = tickets.filter(ticket => ticket.priority === 'High' && ticket.status !== 'Resolved')
+  const billing = useWorkspaceData(getPropertyBilling)
+  const overdueBalance = overdue.reduce((total, bill) => total + Number(bill.balance), 0)
+  const property = live?.properties.length === 1 ? live.properties[0].name : 'All properties'
+  const rows = [
+    ...payments.map(payment => ({
+      key: payment.id, label: 'Needs verification', tone: 'blue', title: payment.resident_name, group: 'review',
+      detail: [payment.property_name, payment.room_label, money(payment.amount), periodLabel(payment.period)].join(' · '),
+      action: 'Review payment', href: '#/admin/payments/approvals?payment=' + encodeURIComponent(payment.id),
+    })),
+    ...overdue.map(bill => ({
+      key: bill.id, label: 'Overdue', tone: 'clay', title: residents.find(resident => resident.id === bill.application_id)?.fullName ?? bill.room_label, group: 'overdue',
+      detail: [bill.property_name, periodLabel(bill.period), money(bill.balance) + ' outstanding', 'Due ' + paymentDateLabel(bill.due_date)].join(' · '),
+      action: 'View bill', href: '#/admin/billing?bill=' + encodeURIComponent(bill.id),
+    })),
+    ...applications.map(application => ({
+      key: application.id, label: 'Ready for review', tone: 'warm', title: application.full_name, group: 'review',
+      detail: [application.property_name, application.room_label, 'Email verified'].filter(Boolean).join(' · '),
+      action: 'Review application', href: '#/admin/applications?application=' + encodeURIComponent(application.id),
+    })),
+  ]
+  return <AdminLayout active="Dashboard" node="187:1088">
+    <AdminHeading eyebrow={live?.properties.length ? property : 'Owner workspace'} title="Property overview"
+      description="Review the items that need a decision and see how your property is doing."
+      action={<time className="editorial-date" dateTime={today}>{paymentDateLabel(today)}</time>} />
+    <div className="editorial-dashboard editorial-owner-dashboard">
+      <section className="editorial-attention" aria-labelledby="attention-heading">
+        <div className="editorial-attention-header"><h2 id="attention-heading">Needs attention</h2><a className="admin-primary" href="#/admin/payments/approvals">Review payments</a></div>
+        {live?.paymentError && <p className="ux-status" data-tone="error" role="alert">{live.paymentError} <button type="button" className="admin-link-button" onClick={() => void refreshPaymentRecords().catch(() => {})}>Retry billing records</button></p>}
+        {[
+          { id: 'overdue', label: 'Overdue bills', empty: 'No bills are past their due date and grace period.', link: '#/admin/billing', action: 'Billing overview' },
+          { id: 'review', label: 'Ready for review', empty: 'No payment reports or applications need review.', link: '#/admin/applications', action: 'View application queue' },
+        ].map(group => {
+          const items = rows.filter(row => row.group === group.id)
+          return <section className="admin-panel editorial-queue-group" key={group.id}>
+            <h3>{group.label} · {items.length}</h3>
+            {items.length ? <ul className="editorial-queue">{items.slice(0, 5).map(row => <li key={row.key}>
+              <div><h4>{row.title}</h4><p>{row.detail}</p></div>
+              <span className="editorial-label" data-tone={row.tone}>{row.label}</span>
+              <a className="admin-secondary" href={row.href}>{row.action}</a>
+            </li>)}</ul> : <p>{live?.paymentError ? 'Refresh billing to check for new records.' : group.empty}</p>}
+            {items.length > 5 && <div className="editorial-links"><a href={group.link}>{group.action}</a>{group.id === 'review' && <a href="#/admin/payments/approvals">View payment queue</a>}</div>}
+          </section>
+        })}
+      </section>
+      <div className="editorial-property-summary">
+      <section className="admin-panel editorial-occupancy" aria-labelledby="occupancy-heading">
+        <h2 id="occupancy-heading">Occupancy</h2>
+        {capacity > 0 ? <>
+          <strong>{active} <small>of {capacity} places occupied</small></strong>
+          <progress aria-label="Occupied places" value={active} max={capacity} />
+          <dl><div><dt>Available</dt><dd>{available}</dd></div><div><dt>Reserved</dt><dd>{held}</dd></div></dl>
+        </> : <p>No rooms have been added yet.</p>}
+        <a className="admin-secondary" href="#/admin/property">View rooms</a>
+      </section>
+      <section className="admin-panel editorial-occupancy" aria-labelledby="collection-heading">
+        <h2 id="collection-heading">{periodLabel(billing.period)} collections</h2>
+        <strong>{live?.paymentError ? 'Unavailable' : money(billing.collected)}</strong>
+        <p>Net verified payments</p>
+        <dl><div><dt>Overdue balance</dt><dd>{live?.paymentError ? 'Unavailable' : money(overdueBalance)}</dd></div><div><dt>Reports to verify</dt><dd>{live?.paymentError ? 'Unavailable' : payments.length}</dd></div></dl>
+      </section>
+      </div>
+    </div>
+    <div className="admin-two-column editorial-owner-secondary">
+      <CollectionChart node="187:1088" />
+      <section className="admin-panel editorial-attention">
+        <h2>Property activity</h2>
+        <ul className="editorial-queue">
+          <li><div><h3>Maintenance</h3><p>{urgent.length} high-priority {urgent.length === 1 ? 'ticket' : 'tickets'}</p></div><a className="admin-secondary" href="#/admin/maintenance">View tickets</a></li>
+          <li><div><h3>Holding Station</h3><p>{holdingError || holding.items.filter(item => item.status === 'Ready').length + ' ready for pickup'}</p></div><a className="admin-secondary" href="#/admin/holding-station">View packages</a></li>
+          <li><div><h3>Visitor logbook</h3><p>Review requests and record movements.</p></div><a className="admin-secondary" href="#/admin/logbook">Open logbook</a></li>
+        </ul>
+      </section>
+    </div>
+  </AdminLayout>
 }
 
 export function AdminResidents() {
@@ -57,10 +133,28 @@ export function AdminResidentDetails({ id }: { id: string }) {
   const residents = useWorkspaceData(getResidents)
   const settings = useWorkspaceData(getSettings)
   const resident = residents.find(row => row.id === id)
+  const found = Boolean(resident)
   const [dialog, setDialog] = useState<'contact' | null>(null)
   const [notice, setNotice] = useState('')
+  const [lookup, setLookup] = useState<{ error?: string } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!id || found) return
+    let active = true
+    // A stay approved in another tab may be missing from the cached directory.
+    loadWorkspaceSession().then(() => {
+      if (active) setLookup({})
+    }).catch(() => {
+      if (active) setLookup({ error: 'Could not refresh the resident record.' })
+    })
+    return () => { active = false }
+  }, [id, found, attempt])
   const admission = getWorkspaceSession()?.applications.find(application => application.id === id)
-  if (!resident) return <AdminLayout active="Residents" node="18:1947"><AdminEmpty title="Resident not found"><a href="#/admin/residents">Return to the resident directory.</a></AdminEmpty></AdminLayout>
+  if (!resident) return <AdminLayout active="Residents" node="18:1947">
+    {id && !lookup ? <p className="ux-status" role="status">Looking up resident record…</p> : lookup?.error
+      ? <p className="ux-status" data-tone="error" role="alert">{lookup.error} <button type="button" className="admin-secondary" onClick={() => { setLookup(null); setAttempt(value => value + 1) }}>Retry</button></p>
+      : <AdminEmpty title="Resident not found"><a href="#/admin/residents">Return to the resident directory.</a></AdminEmpty>}
+  </AdminLayout>
   return <AdminLayout active="Residents" node="18:1947" notice={notice} onDismissNotice={() => setNotice('')}>
     <AdminHeading eyebrow={`RESIDENTS / ${resident.id}`} title="Resident profile" description="View verification, contact details and room assignment."
       action={<a className="admin-secondary" href="#/admin/residents">Back to residents</a>} />
@@ -87,10 +181,12 @@ export function AdminResidentDetails({ id }: { id: string }) {
   </AdminLayout>
 }
 
-export function AdminBilling() {
+export function AdminBilling({ billId }: { billId: string }) {
+  const live = useWorkspaceData(getWorkspaceSession)
+  const focusedBill = live?.bills.find(bill => bill.id === billId)
   const billing = useWorkspaceData(getPropertyBilling)
   const [settingsDialog, setSettingsDialog] = useState<'billing' | 'reports' | null>(null)
   const [posting,setPosting]=useState(false)
   const [notice, setNotice] = useState('')
-  return <AdminLayout active="Billing & payments" node="18:2541" notice={notice} onDismissNotice={() => setNotice('')}><AdminHeading eyebrow="FINANCIAL OPERATIONS" title="Billing overview" description="Track agreed rates, posted bills and payment records." action={<div className="payment-live-actions"><button className="admin-secondary" onClick={()=>void refreshPaymentRecords().then(()=>setNotice('Billing refreshed.')).catch(()=>setNotice('Could not refresh billing.'))}>Refresh billing</button><button className="admin-primary" onClick={()=>setPosting(true)}>Post monthly bill</button></div>} />{getWorkspaceSession()?.paymentError && <p className="ux-status" data-tone="error" role="alert">{getWorkspaceSession()?.paymentError}</p>}{posting&&<PostMonthlyBill onClose={()=>setPosting(false)} onSaved={message=>{setPosting(false);setNotice(message)}}/>}<div className="admin-billing-top"><section className="admin-billing-balance"><AdminIcon node="18:2541" name="imgDecorativeCircle1" /><span>COLLECTED IN {periodLabel(billing.period).toUpperCase()}</span><strong>{money(billing.collected)}</strong><p>{'Net verified payments this month'}</p></section><AdminMetrics node="18:2541" items={[{ value: money(billing.outstanding), label: 'Outstanding', icon: 'imgIconWallet1' }, { value: billing.balances.filter(bill => bill.balance > 0).length, label: 'Pending rent', icon: 'imgIconClock' }]} /></div><div className="admin-two-column"><CollectionChart node="18:2541" /><section className="admin-panel admin-attention"><h2>Finance shortcuts</h2><a className="admin-attention-link" href="#/admin/payments/approvals"><span><AdminIcon node="18:2541" name="imgIconCard" /></span><div><strong>Review payment proofs</strong><small>{billing.pending.length} to review</small></div></a><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('billing')}><span><AdminIcon node="18:2541" name="imgIconCalendar" /></span><div><strong>Monthly billing settings</strong><small>{'Due dates, automatic posting and run history'}</small></div></button><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('reports')}><span><AdminIcon node="18:2541" name="imgIconFile" /></span><div><strong>Export collections report</strong><small>CSV spreadsheet</small></div></button></section></div><div className="admin-section-heading"><h2>Resident balances · {periodLabel(billing.period)}</h2></div><AdminTable columns={['Resident', 'Room', 'Charges', 'Approved', 'Balance']} rows={billing.balances.map(bill => ({ key: bill.resident.id, cells: [<a href={`#/admin/residents/${bill.resident.id}`}>{bill.resident.fullName}</a>, bill.resident.room, <div>{money(bill.total)}<small>Agreed monthly: {money(bill.agreedMonthly)}{bill.posted?' / Bill posted':' / No bill posted'}</small></div>, money(bill.paid), money(bill.balance)] }))} />{settingsDialog && <SettingsDialog kind={settingsDialog} onClose={() => setSettingsDialog(null)} onSaved={message => { setSettingsDialog(null); setNotice(message) }} />}</AdminLayout>
+  return <AdminLayout active="Billing & payments" node="18:2541" notice={notice} onDismissNotice={() => setNotice('')}><AdminHeading eyebrow="FINANCIAL OPERATIONS" title="Billing overview" description="Track agreed rates, posted bills and payment records." action={<div className="payment-live-actions"><button className="admin-secondary" onClick={()=>void refreshPaymentRecords().then(()=>setNotice('Billing refreshed.')).catch(()=>setNotice('Could not refresh billing.'))}>Refresh billing</button><button className="admin-primary" onClick={()=>setPosting(true)}>Post monthly bill</button></div>} />{getWorkspaceSession()?.paymentError && <p className="ux-status" data-tone="error" role="alert">{getWorkspaceSession()?.paymentError}</p>}{posting&&<PostMonthlyBill onClose={()=>setPosting(false)} onSaved={message=>{setPosting(false);setNotice(message)}}/>}{billId && <section className="admin-panel editorial-focused-record"><h2>{focusedBill ? periodLabel(focusedBill.period) + ' bill' : 'Bill unavailable'}</h2>{focusedBill ? <><p>{focusedBill.property_name} · {focusedBill.room_label}</p><p>Due {paymentDateLabel(focusedBill.due_date)} · {billStatus[focusedBill.bill_status]}</p><strong>{money(focusedBill.balance)} outstanding</strong></> : <p>This bill could not be found among your property records.</p>} <a href="#/admin/billing">Back to all balances</a></section>}<div className="admin-billing-top"><section className="admin-billing-balance"><AdminIcon node="18:2541" name="imgDecorativeCircle1" /><span>COLLECTED IN {periodLabel(billing.period).toUpperCase()}</span><strong>{money(billing.collected)}</strong><p>{'Net verified payments this month'}</p></section><AdminMetrics node="18:2541" items={[{ value: money(billing.outstanding), label: 'Outstanding', icon: 'imgIconWallet1' }, { value: billing.balances.filter(bill => bill.balance > 0).length, label: 'Pending rent', icon: 'imgIconClock' }]} /></div><div className="admin-two-column"><CollectionChart node="18:2541" /><section className="admin-panel admin-attention"><h2>Finance shortcuts</h2><a className="admin-attention-link" href="#/admin/payments/approvals"><span><AdminIcon node="18:2541" name="imgIconCard" /></span><div><strong>Review payment proofs</strong><small>{billing.pending.length} to review</small></div></a><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('billing')}><span><AdminIcon node="18:2541" name="imgIconCalendar" /></span><div><strong>Monthly billing settings</strong><small>{'Due dates, automatic posting and run history'}</small></div></button><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('reports')}><span><AdminIcon node="18:2541" name="imgIconFile" /></span><div><strong>Export collections report</strong><small>CSV spreadsheet</small></div></button></section></div><div className="admin-section-heading"><h2>Resident balances · {periodLabel(billing.period)}</h2></div><AdminTable columns={['Resident', 'Room', 'Charges', 'Approved', 'Balance']} rows={billing.balances.map(bill => ({ key: bill.resident.id, cells: [<a href={`#/admin/residents/${bill.resident.id}`}>{bill.resident.fullName}</a>, bill.resident.room, <div>{money(bill.total)}<small>Agreed monthly: {money(bill.agreedMonthly)}{bill.posted?' / Bill posted':' / No bill posted'}</small></div>, money(bill.paid), money(bill.balance)] }))} />{settingsDialog && <SettingsDialog kind={settingsDialog} onClose={() => setSettingsDialog(null)} onSaved={message => { setSettingsDialog(null); setNotice(message) }} />}</AdminLayout>
 }

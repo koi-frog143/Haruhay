@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
-import artwork from './auth-artwork.json'
+import WorkspaceBrand from '../../shared/WorkspaceBrand'
 import './AuthLayout.css'
 
 export type AuthScreen = 'login' | 'register' | 'reset'
@@ -21,24 +21,11 @@ export function AuthField({ label, icon, error, id, type = 'text', ...props }: F
 }
 
 export function WelcomePanel({ screen }: { screen: AuthScreen }) {
-  const art = artwork[screen]
-  return <aside className="welcome-panel" aria-label="Welcome to Haruhay">
-    <img className="circle circle-bottom" src={art.DecorativeCircle} alt="" />
-    <img className="circle circle-top" src={art.DecorativeCircle1} alt="" />
-    <a className="brand" href="#/" aria-label="Haruhay home">
-      <img className="brand-mark" src={art.HaruhayFinalWebFallbackMark} alt="" width="56" height="56" />
-      <img className="brand-wordmark" src={art.HaruhayFinalWebFallbackWordmark} alt="Haruhay" width="172" height="46" />
-    </a>
-    <div className="welcome-content">
-      <span className="badge welcome-badge">A SAFE SPACE FOR EVERYONE</span>
-      <h2>Room to breathe.<br />Space to grow.<br />People who care.</h2>
-      <p className="welcome-description">Stay connected to your home and the people who make it feel like one.</p>
-      <div className="peace-card">
-        <div className="peace-icon"><img src={art.IconShield} alt="" /></div>
-        <div><h3>Your peace of mind matters.</h3><p>Simple, secure everyday living for residents and staff.</p></div>
-      </div>
-      <img className="stars" src={art.BackgroundMotifStars} alt="" />
-    </div>
-  </aside>
+  return <header className="editorial-account-header">
+    <WorkspaceBrand />
+    <nav aria-label="Public pages">
+      {screen !== 'register' && <a href="#/register?browse=1">Browse rooms</a>}
+      {screen !== 'login' && <a href="#/login">Sign in</a>}
+    </nav>
+  </header>
 }
-

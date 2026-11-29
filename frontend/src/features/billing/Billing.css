@@ -44,7 +44,7 @@
 }
 
 .billing-breakdown { position: relative; height: 240px; padding: 20px 21px; border: 1px solid var(--line); background: #fff; }
-.billing-breakdown h2 { margin: 0; color: #203c53; font-size: 17px; line-height: 25px; }
+.billing-breakdown h2 { margin: 0; color: var(--ink); font-size: 17px; line-height: 25px; }
 .billing-breakdown dl { display: grid; gap: 19px; margin: 31px 6px 0 0; }
 .billing-breakdown dl > div { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .billing-breakdown dt { color: var(--muted); font-size: 13px; line-height: 19px; }
@@ -52,7 +52,7 @@
 
 .billing-center { margin-top: 34px; }
 .billing-section-heading { display: flex; align-items: center; justify-content: space-between; }
-.billing-section-heading h2 { margin: 0; color: #203c53; font-size: 18px; line-height: 26px; }
+.billing-section-heading h2 { margin: 0; color: var(--ink); font-size: 18px; line-height: 26px; }
 .billing-section-heading a { padding: 4px 7px; color: var(--blue); font-size: 12px; font-weight: 600; line-height: 18px; }
 .billing-center-grid { display: grid; grid-template-columns: 340fr 339fr 346fr; gap: 22px; margin-top: 30px; }
 .billing-center-card {
@@ -91,8 +91,8 @@
 }
 .payment-filters button.all-transactions { min-width: 149px; }
 .payment-filters button.active.all-transactions { background: var(--powder); color: var(--blue); }
-.payment-filters button.active.paid { background: #e5f3ef; color: #347867; }
-.payment-filters button.active.pending { background: #fff2df; color: #a26a2c; }
+.payment-filters button.active.paid { background: var(--success-bg); color: var(--success-ink); }
+.payment-filters button.active.pending { background: var(--warning-bg); color: var(--warning-ink); }
 .payment-export {
   width: 188px;
   height: 45px;
@@ -115,7 +115,7 @@
 .payment-table col:nth-child(4) { width: 15%; }
 .payment-table col:nth-child(5) { width: 21.3%; }
 .payment-table thead { background: var(--mist); }
-.payment-status.rejected { background: #fcecef; color: #a33245; }
+.payment-status.rejected { background: var(--error-bg); color: var(--error-ink); }
 .payment-table thead tr { height: 51px; }
 .payment-table thead th {
   padding: 0 19px;
@@ -139,7 +139,7 @@
   line-height: 18px;
   text-align: left;
 }
-.payment-table tbody th { color: #203c53; font-weight: 600; }
+.payment-table tbody th { color: var(--ink); font-weight: 600; }
 .payment-table tbody tr:last-child > * { border-bottom: 0; }
 .payment-status {
   display: inline-flex;
@@ -152,8 +152,8 @@
   font-weight: 600;
   line-height: 16px;
 }
-.payment-status.paid { background: #e5f3ef; color: #347867; }
-.payment-status.pending { background: #fff2df; color: #a26a2c; }
+.payment-status.paid { background: var(--success-bg); color: var(--success-ink); }
+.payment-status.pending { background: var(--warning-bg); color: var(--warning-ink); }
 .payment-empty { height: 180px; text-align: center !important; }
 .payment-security-note {
   display: flex;
