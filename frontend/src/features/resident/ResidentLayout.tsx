@@ -2,11 +2,13 @@ import { getWorkspaceSession, hasActiveStay, hasEndedStay, hasPendingApplication
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent, ReactNode } from 'react'
 import './ResidentDashboard.css'
-import { getResidentProfile, profileInitials } from './profileData'
+import { getResidentProfile, residentPhotoUrl } from './profileData'
 import ResidentTools from './ResidentTools'
 import LiveResidentSupport from '../support/LiveResidentSupport'
-import ResidentInbox from '../notifications/ResidentInbox'
-import { api } from '../auth/registrationApi'
+import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../notifications/ResidentInbox'
+import { useLiveInbox } from '../notifications/useLiveInbox'
+import ResidentAvatar from './ResidentAvatar'
+import { useWorkspaceData } from '../../shared/workspaceStore'
 import WorkspaceBrand from '../../shared/WorkspaceBrand'
 
 const asset = (name: string) => `./assets/dashboard/${name}`
@@ -46,12 +48,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
     try { await signOutWorkspace() }
     catch (error) { onNotice(error instanceof Error ? error.message : 'Could not sign out. Please try again.') }
   }
-  const [profile, setProfile] = useState(getResidentProfile)
-  useEffect(() => {
-    const update = () => setProfile(getResidentProfile())
-    window.addEventListener('haruhay-profile-updated', update)
-    return () => window.removeEventListener('haruhay-profile-updated', update)
-  }, [])
+  const profile = useWorkspaceData(getResidentProfile)
   const [navigationOpen, setNavigationOpen] = useState(false)
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 980px)').matches)
   const sidebar = useRef<HTMLElement>(null)
@@ -59,24 +56,14 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
   const [search, setSearch] = useState('')
   const [tool, setTool] = useState<'search' | 'support' | 'notifications' | null>(null)
-  const [liveUnread, setLiveUnread] = useState<number | null>(null)
-  const liveAccount = live?.account.id
-  const unread = liveUnread ?? 0
+  const inbox = useLiveInbox('resident', limited ? undefined : live?.account.id)
+  const unread = inbox.unread
+  const refreshInbox = inbox.refresh
   useEffect(() => {
-    if (!liveAccount || limited) return
-    let active = true
-    let request = 0
-    function refresh(initial: boolean) {
-      const version = ++request
-      api<{ unread: number }>('/resident/notifications/unread-count').then(result => {
-        if (active && version === request) setLiveUnread(current => initial ? current ?? result.unread : result.unread)
-      }).catch(() => { /* The inbox shows an error and retry if records are unavailable. */ })
-    }
-    const preferencesUpdated = () => refresh(false)
-    refresh(true)
+    const preferencesUpdated = () => void refreshInbox()
     window.addEventListener('haruhay-notification-preferences-updated', preferencesUpdated)
-    return () => { active = false; window.removeEventListener('haruhay-notification-preferences-updated', preferencesUpdated) }
-  }, [liveAccount, limited])
+    return () => window.removeEventListener('haruhay-notification-preferences-updated', preferencesUpdated)
+  }, [refreshInbox])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 980px)')
     const update = () => setNarrow(media.matches)
@@ -177,11 +164,11 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
               type="button"
               aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
               aria-haspopup="dialog"
-              onClick={() => { setOpenPanel(null); setTool('notifications') }}
+              onClick={() => { setOpenPanel(null); setTool('notifications'); void inbox.refresh() }}
             >
               <img src={asset('icon-bell.svg')} width="21" height="21" alt="" />
               <span>Notifications</span>
-              {unread > 0 && <img className="resident-notification-dot" src={asset('notification-dot.svg')} width="8" height="8" alt="" />}
+              <UnreadBadge count={unread} />
             </button>
           </div><button className="admin-secondary resident-header-support" type="button" onClick={() => setTool('support')}>Support</button></>}
 
@@ -193,7 +180,8 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
               aria-expanded={openPanel === 'account'}
               onClick={() => setOpenPanel(openPanel === 'account' ? null : 'account')}
             >
-              <span>{profileInitials(profile.fullName)}</span><strong>{profile.fullName.trim().split(/\s+/u)[0]} {profile.fullName.trim().split(/\s+/u).length > 1 ? Array.from(profile.fullName.trim().split(/\s+/u).at(-1) ?? '')[0] + '.' : ''}</strong>
+              <ResidentAvatar name={profile.nickname || profile.fullName} source={!limited ? residentPhotoUrl(profile.photoVersion) : ''} />
+              <strong>{profile.nickname || profile.fullName.trim().split(/\s+/u)[0]}</strong>
             </button>
             {openPanel === 'account' && <div className="resident-popover resident-account-menu">
               {!limited && <a href="#/resident/profile" onClick={() => setOpenPanel(null)}>My profile</a>}
@@ -206,8 +194,9 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
       </header>
 
       <div className="ux-workspace-content" id="resident-main" tabIndex={-1}>{children}</div>
+      {!limited && <NotificationPrompt inbox={inbox} role="resident" onOpen={() => setTool('notifications')} />}
       {!limited && tool && (tool === 'notifications'
-        ? <ResidentInbox onClose={() => setTool(null)} onUnreadChange={setLiveUnread} />
+        ? <ResidentInbox inbox={inbox} role="resident" onClose={() => setTool(null)} />
         : tool === 'support' ? <LiveResidentSupport onClose={() => setTool(null)} />
           : <ResidentTools mode={tool} initialQuery={search} onClose={() => setTool(null)} />)}
 

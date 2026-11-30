@@ -9,12 +9,24 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/logbook")
 public class VisitorController {
     private final VisitorService service;
-    public VisitorController(VisitorService service){this.service=service;}
+    private final VisitorUpdates updates;
+    public VisitorController(VisitorService service,VisitorUpdates updates){this.service=service;this.updates=updates;}
+    @GetMapping(value="/updates",produces="text/event-stream")
+    public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.SseEmitter> updates(Principal p,jakarta.servlet.http.HttpServletRequest request){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Accel-Buffering","no").body(updates.stream(p.getName(),request.getSession()));
+    }
     @GetMapping("/properties") public Object properties(Principal p){return service.properties(p.getName());}
     @GetMapping("/hosts") public Object hosts(Principal p,@RequestParam(required=false) UUID property){return service.hosts(p.getName(),property);}
     @GetMapping("/records") public Object records(Principal p,@RequestParam(required=false) UUID property){return service.list(p.getName(),property);}
-    @PostMapping("/requests") public Object request(Principal p,@RequestBody VisitorService.Request r){return Map.of("id",service.request(p.getName(),r));}
+    @PostMapping("/requests") public Object request(Principal p,@RequestBody VisitorService.Request r){return service.record(p.getName(),service.request(p.getName(),r));}
+    @GetMapping("/requests/{id}") public Object request(Principal p,@PathVariable UUID id){return service.record(p.getName(),id);}
     @PostMapping("/requests/{id}/review") public Object review(Principal p,@PathVariable UUID id,@RequestBody VisitorService.Review r){return Collections.singletonMap("visitId",service.review(p.getName(),id,r));}
+    @PostMapping("/requests/{id}/share") public ResponseEntity<VisitorService.StatusLink> share(Principal p,@PathVariable UUID id){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.shareStatus(p.getName(),id));
+    }
+    @GetMapping("/properties/{property}/policy") public Object policy(Principal p,@PathVariable UUID property){return service.policy(p.getName(),property);}
+    @PutMapping("/properties/{property}/policy") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void policy(Principal p,@PathVariable UUID property,@RequestBody VisitorService.Policy policy){service.policy(p.getName(),property,policy);}
     @PostMapping("/requests/{id}/cancel") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void cancel(Principal p,@PathVariable UUID id){service.cancel(p.getName(),id);}
     @PostMapping("/visits/{id}/pass") public ResponseEntity<VisitorService.IssuedPass> pass(Principal p,@PathVariable UUID id,@RequestBody VisitorService.Pass r){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.issue(p.getName(),id,r));}
     @PostMapping("/visits/{id}/pass/revoke") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void revokePass(Principal p,@PathVariable UUID id,@RequestBody VisitorService.Review r){service.revokePass(p.getName(),id,r);}

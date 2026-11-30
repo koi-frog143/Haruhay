@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../auth/registrationApi'
-import { philippineTime } from './visitorApi'
+import { api, ApiError } from '../auth/registrationApi'
+import { philippineTime, visitLabels } from './visitorApi'
 import type { GuestPass } from './visitorApi'
 import WorkspaceBrand from '../../shared/WorkspaceBrand'
 import './LiveLogbook.css'
@@ -10,6 +10,7 @@ export function VisitorPassCard({ pass }: { pass: GuestPass }) {
   const [failed, setFailed] = useState(false)
   const token = pass.token
   useEffect(() => {
+    if (!token) return
     let active = true
     import('qrcode').then(({ default: QRCode }) =>
       QRCode.toDataURL(token, { scale: 8, errorCorrectionLevel: 'M', margin: 4 }),
@@ -18,15 +19,22 @@ export function VisitorPassCard({ pass }: { pass: GuestPass }) {
     return () => { active = false }
   }, [token])
   return <div className="visitor-pass">
-    {image?.token === token ? <img src={image.url} width="256" height="256" alt="Haruhay visitor QR pass" />
-      : <p role={failed ? 'alert' : 'status'}>{failed ? 'Unable to display the QR. Reload this page or ask the front desk to find your visit.' : 'Loading QR code…'}</p>}
+    {token && (image?.token === token ? <img src={image.url} width="256" height="256" alt="Haruhay visitor QR pass" />
+      : <p role={failed ? 'alert' : 'status'}>{failed ? 'Unable to display the QR. Reload this page or ask the front desk to find your visit.' : 'Loading QR code…'}</p>
+    )}
     <h2>{pass.propertyName}</h2>
+    {pass.status && <span className={'visitor-status state-' + pass.status.toLowerCase()} role="status">{visitLabels[pass.status]}</span>}
+    {!token && <p>{pass.status === 'PENDING' ? 'This page will show your QR when the visit is approved.' : pass.status === 'CHECKED_OUT' ? 'Your visit is complete.' : pass.status === 'CHECKED_IN' ? 'The front desk can check you out by name.' : 'Contact your host if you need another pass.'}</p>}
+    {token && (pass.status === 'CHECKED_IN'
+      ? <p>Show this pass at the front desk when you leave.</p>
+      : <>
     <p className="visitor-muted">Philippine time</p>
     <dl className="visitor-pass-window">
       <div><dt>{pass.entryWindowEnded ? 'Entry window ended' : 'Valid for entry from'}</dt><dd>{philippineTime(pass.entryWindowEnded ? pass.expiresAt : pass.startsAt)}</dd></div>
       {!pass.entryWindowEnded && <div><dt>Valid until</dt><dd>{philippineTime(pass.expiresAt)}</dd></div>}
     </dl>
     <p>Show this pass and your ID at the front desk.</p>
+    </>)}
   </div>
 }
 
@@ -61,32 +69,53 @@ export function ShareVisitorLink({ url }: { url: string }) {
   </div>
 }
 
-export default function GuestVisitorPass({ shareToken }: { shareToken: string }) {
+export function LiveGuestPass({ shareToken }: { shareToken: string }) {
   const [pass, setPass] = useState<GuestPass>()
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer = 0
+    const active = new Set(['PENDING','EXPECTED','CHECKED_IN'])
+    async function refresh(status?: string) {
+      try {
+        const path = status ? '/public/visitor-pass/updates?status=' + encodeURIComponent(status) : '/public/visitor-pass'
+        const next = await api<GuestPass>(path, { token: shareToken }, 'POST', controller.signal)
+        if (controller.signal.aborted) return
+        setPass(next); setError('')
+        if (next.status && active.has(next.status)) timer = window.setTimeout(() => void refresh(next.status), 300)
+      } catch (failure) {
+        if (controller.signal.aborted) return
+        if (failure instanceof ApiError && [404,410].includes(failure.status)) {
+          setPass(undefined); setError(failure.message)
+          return
+        }
+        setError(failure instanceof Error ? failure.message : 'Unable to refresh the pass.')
+        timer = window.setTimeout(() => void refresh(), failure instanceof ApiError && failure.status === 429 ? 600_000 : 15_000)
+      }
+    }
+    void refresh()
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [shareToken, retry])
+
+  return <>
+    {pass && <VisitorPassCard key={pass.token ?? pass.status} pass={pass} />}
+    {error && <div role="alert"><p>{error}</p><button className="admin-secondary" onClick={() => { setError(''); setRetry(attempt => attempt + 1) }}>Try again</button></div>}
+    {!pass && !error && <p role="status">Opening your visitor pass…</p>}
+  </>
+}
+
+export default function GuestVisitorPass({ shareToken }: { shareToken: string }) {
   useEffect(() => {
     const previousTitle = document.title
     document.title = 'Visitor pass | Haruhay'
     return () => { document.title = previousTitle }
   }, [])
-  useEffect(() => {
-    let active = true
-    api<GuestPass>('/public/visitor-pass', { token: shareToken }).then(result => {
-      if (active) setPass(result)
-    }).catch(error => {
-      if (active) setError(error instanceof Error ? error.message : 'Unable to load the pass. Check your connection and try again.')
-    })
-    return () => { active = false }
-  }, [shareToken, retry])
-
   return <main className="visitor-guest-page">
     <header><WorkspaceBrand /><span>Guest pass</span></header>
     <section className="visitor-card" aria-labelledby="guest-pass-title">
       <h1 id="guest-pass-title" className="visually-hidden">Visitor pass</h1>
-      {pass ? <VisitorPassCard pass={pass} /> : error
-        ? <><h2>Pass unavailable</h2><p role="alert">{error}</p><button className="admin-secondary" onClick={() => { setError(''); setRetry(attempt => attempt + 1) }}>Try again</button></>
-        : <p role="status">Opening your visitor pass…</p>}
+      <LiveGuestPass key={shareToken} shareToken={shareToken} />
     </section>
   </main>
 }

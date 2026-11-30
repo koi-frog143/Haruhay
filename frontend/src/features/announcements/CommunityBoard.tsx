@@ -6,11 +6,13 @@ import { announcementDate, announcementLink, categories, loadResidentNotices, re
 import type { ResidentNoticeDetail } from './announcementApi'
 import { ApiError, api } from '../auth/registrationApi'
 import { getWorkspaceSession } from '../../app/workspaceSession'
+import { useLiveRecordRefresh } from '../notifications/useLiveInbox'
 
 const asset = (name: string) => `./assets/dashboard/${name}`
 const liveIcons = { GENERAL: 'billing-calendar.svg', MAINTENANCE: 'community-droplet.svg', COMMUNITY: 'community-heart-card.svg' }
 export default function CommunityBoard({ announcementId }: { announcementId?: string }) {
-  const { rows, loading, error, refresh } = useNoticeList(loadResidentNotices)
+  const { rows, loading, error, refresh, refreshQuietly } = useNoticeList(loadResidentNotices)
+  useLiveRecordRefresh('ANNOUNCEMENT', refreshQuietly)
   const showProperty = new Set(getWorkspaceSession()?.applications.filter(app => app.tenancy_status === 'ACTIVE').map(app => app.property_id)).size > 1
   const announcements = rows.map(row => ({
     id: row.id, title: row.title, description: row.summary, date: announcementDate(row.publishedAt),

@@ -22,7 +22,7 @@ export default function AdminApp() {
   if (path === '/admin' || path === '/admin/' || path === '/admin/dashboard') return <AdminDashboard />
   if (path === '/admin/residents') return <AdminResidents />
   if (path.startsWith('/admin/residents/')) return <AdminResidentDetails id={recordId('/admin/residents/')} />
-  if (path === '/admin/logbook') return <LiveLogbook staff residentId={residentId} />
+  if (path === '/admin/logbook') return <LiveLogbook staff residentId={residentId} requestId={new URLSearchParams(query).get('visit') ?? ''} />
   if (path === '/admin/logbook/resident-access') return <OwnerResidentAccess initialProperty={new URLSearchParams(query).get('property') ?? ''} />
   if (path === '/admin/maintenance') return <LiveMaintenance role="owner" />
   if (path.startsWith('/admin/maintenance/')) return <LiveMaintenance role="owner" id={recordId('/admin/maintenance/')} />
@@ -31,7 +31,7 @@ export default function AdminApp() {
   if (path === '/admin/payments/approvals') return <LivePaymentApprovals residentId={residentId} paymentId={new URLSearchParams(query).get('payment') ?? ''} />
   if (path.startsWith('/admin/payments/receipt/')) return <PaymentReceipt role="owner" id={recordId('/admin/payments/receipt/')} />
   if (path === '/admin/announcements') return <LiveAnnouncements />
-  if (path === '/admin/support') return <OwnerSupportInbox />
+  if (path === '/admin/support') return <OwnerSupportInbox threadId={new URLSearchParams(query).get('thread') ?? ''} />
   if (path === '/admin/settings') return <AdminSettings />
   return <AdminLayout active="Dashboard" node="18:1676"><AdminEmpty title="Admin page not found">Choose an admin section from the navigation.</AdminEmpty></AdminLayout>
 }

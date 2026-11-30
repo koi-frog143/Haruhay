@@ -9,7 +9,7 @@ import { money, periodLabel } from './billingData'
 import { paymentDateLabel, paymentMethod, paymentStatus, proofLink, receiptLink, receiptNumber } from './paymentApi'
 import type { Payment } from './paymentApi'
 
-export default function LivePaymentHistory() {
+export default function LivePaymentHistory({ paymentId }: { paymentId: string }) {
   const workspace = useWorkspaceData(getWorkspaceSession)
   const records = workspace?.payments ?? []
   const [filter, setFilter] = useState<Payment['status'] | ''>('')
@@ -17,7 +17,7 @@ export default function LivePaymentHistory() {
   const [correction, setCorrection] = useState<Payment>()
   const [selected, setSelected] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
-  const visible = records.filter(payment => !filter || payment.status === filter)
+  const visible = records.filter(payment => (!filter || payment.status === filter) && (!paymentId || payment.id === paymentId))
   const correctionBill = workspace?.bills.find(bill => bill.id === correction?.bill_id)
   async function refresh() {
     setBusy(true)
@@ -28,6 +28,7 @@ export default function LivePaymentHistory() {
   return <ResidentLayout activeSection="Payments" breadcrumb="Payment history" notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>
     <div className="resident-content billing-content payment-history-content payment-live-section">
       <header className="resident-page-heading"><span>BILLING RECORDS</span><h1>Payment history</h1><p>Track reported payments and open verified receipts.</p></header>
+      {paymentId && <p><a href="#/resident/payments/history">Show all payments</a></p>}
       <div className="payment-history-toolbar">
         <div className="payment-filters" aria-label="Filter payment history">
           <button type="button" className={filter === '' ? 'active' : ''} aria-pressed={filter === ''} onClick={() => setFilter('')}>All transactions</button>

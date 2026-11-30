@@ -1,13 +1,12 @@
 import { api } from '../auth/registrationApi'
 export const visitLabels = {
   PENDING: 'Waiting for approval', EXPECTED: 'Ready to visit', CHECKED_IN: 'Inside', CHECKED_OUT: 'Left',
-  DECLINED: 'Declined', CANCELLED: 'Cancelled', EXPIRED: 'Expired', VOIDED: 'Voided',
+  DECLINED: 'Declined', CANCELLED: 'Cancelled', EXPIRED: 'Expired', VOIDED: 'Voided', REVOKED: 'Revoked',
 }
 export type VisitState = keyof typeof visitLabels
 export type VisitorRecord = { id:string; property_id:string; tenancy_id:string; full_name:string; contact:string; purpose:string; arrival:string|null; departure:string|null; planned_date:string|null; window_policy:'LEGACY'|'FLEXIBLE'; display_status:VisitState; status:string; reason:string|null; host_name:string;host_application_id:string; room_label:string; visit_id:string|null; visit_status:string|null; checked_in:string|null; checked_out:string|null; voided:boolean|null; has_shareable_pass:boolean }
-export type GuestPass = { token:string; startsAt:string; expiresAt:string; propertyName:string; entryWindowEnded:boolean }
-export type SharedPass = GuestPass & { shareToken:string; visitId:string }
-export type Host = { id:string;full_name:string;label:string;property_name:string;property_id:string }
+export type GuestPass = { token:string|null; startsAt:string|null; expiresAt:string|null; propertyName:string; entryWindowEnded:boolean; status?:VisitState }
+export type Host = { id:string;full_name:string;label:string;property_name:string;property_id:string;require_visitor_approval:boolean }
 export type LogProperty={id:string;name:string;can_review:boolean}
 let snapshot:VisitorRecord[]=[]
 let generation=0

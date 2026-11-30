@@ -4,14 +4,16 @@ import { api } from '../auth/registrationApi'
 import { getWorkspaceSession } from '../../app/workspaceSession'
 import { downloadCsv } from '../../shared/workspaceStore'
 import { clearVisitorRecords, loadVisitorRecords, philippineDate, philippineTime, philippineToday, visitLabel, visitLabels } from './visitorApi'
-import type { Host,LogProperty,SharedPass,VisitorRecord,VisitState } from './visitorApi'
+import type { Host,LogProperty,VisitorRecord,VisitState } from './visitorApi'
 import AdminLayout from '../owner/AdminLayout'
 import ResidentLayout from '../resident/ResidentLayout'
 import ResidentDialog from '../../shared/ResidentDialog'
 import PropertyStaffRoster from '../settings/PropertyStaffRoster'
 import RecordResidentMovement from '../access/RecordResidentMovement'
 import { useFormFeedback } from '../../shared/FormFeedback'
-import { ShareVisitorLink, VisitorPassCard } from './GuestVisitorPass'
+import { LiveGuestPass, ShareVisitorLink } from './GuestVisitorPass'
+import { useVisitorUpdates } from './useVisitorUpdates'
+import VisitorApprovalSettings from './VisitorApprovalSettings'
 import StaffWorkspace from '../../shared/StaffWorkspace'
 const VisitorScanner=lazy(()=>import('./VisitorScanner'))
 import './LiveLogbook.css'
@@ -24,13 +26,14 @@ function Frame({staff,guard,notice,setNotice,children}:{staff:boolean;guard:bool
   if (guard) return <StaffWorkspace title="Front desk" home="#/guard/logbook" section="Visitor logbook" notice={notice} onNotice={setNotice}>{children}</StaffWorkspace>
   return staff?<AdminLayout active="Visitor logbook" node="18:2055" notice={notice} onDismissNotice={()=>setNotice('')}>{children}</AdminLayout>:<ResidentLayout activeSection="Logbook" breadcrumb="Logbook" notice={notice} onNotice={setNotice} onDismissNotice={()=>setNotice('')}>{children}</ResidentLayout>
 }
-export default function LiveLogbook({staff=false,register=false,residentId=''}:{staff?:boolean;register?:boolean;residentId?:string}){
+export default function LiveLogbook({staff=false,register=false,residentId='',requestId=''}:{staff?:boolean;register?:boolean;residentId?:string;requestId?:string}){
   const account=getWorkspaceSession()!.account,guard=account.role==='GUARD'
   const [properties,setProperties]=useState<LogProperty[]>([]),[property,setProperty]=useState(''),[records,setRecords]=useState<VisitorRecord[]>([]),[hosts,setHosts]=useState<Host[]>([])
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[filter,setFilter]=useState<VisitState|''>('')
   const [declining,setDeclining]=useState(false)
   const [dialog,setDialog]=useState<'scan'|'request'|'walkin'|'verify'|'pass'|'review'|'amend'|'guards'|'history'|'activity'|'cancel'|'resident-movement'|null>(register?'request':null),[selected,setSelected]=useState<VisitorRecord|null>(null)
-  const [scanToken,setScanToken]=useState(''),[pass,setPass]=useState<SharedPass|null>(null),[passAction,setPassAction]=useState<'replace'|'revoke'|null>(null),[history,setHistory]=useState<History[]>([])
+  const [scanToken,setScanToken]=useState(''),[shareToken,setShareToken]=useState(''),[passAction,setPassAction]=useState<'replace'|'revoke'|null>(null),[history,setHistory]=useState<History[]>([])
+  const [showPolicy,setShowPolicy]=useState(false)
   const [propertyRetry,setPropertyRetry]=useState(0)
   const searchInput=useRef<HTMLInputElement>(null)
   const resultsHeading=useRef<HTMLHeadingElement>(null)
@@ -39,27 +42,28 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
   useEffect(()=>{current.current=account.id+':'+property;return()=>{current.current='closed'}},[account.id,property])
   useEffect(()=>{
     let live=true
-    if(staff)api<LogProperty[]>('/logbook/properties').then(p=>{if(live){setProperties(p);setProperty(p[0]?.id||'');if(!p.length)setLoading(false)}}).catch(e=>{if(live){setError(message(e));setLoading(false)}})
+    if(staff)Promise.all([api<LogProperty[]>('/logbook/properties'),requestId ? api<VisitorRecord>('/logbook/requests/'+encodeURIComponent(requestId)).catch(()=>null) : Promise.resolve(null)]).then(([p,record])=>{if(live){setProperties(p);setProperty(p.find(item=>item.id===record?.property_id)?.id||p[0]?.id||'');if(!p.length)setLoading(false)}}).catch(e=>{if(live){setError(message(e));setLoading(false)}})
     return()=>{live=false}
-  },[staff,propertyRetry])
-  const refresh=useCallback(async()=>{
+  },[staff,propertyRetry,requestId])
+  const refresh=useCallback(async(background=false)=>{
     if(staff&&!property)return
     const version=++scope.current,key=current.current
-    setLoading(true)
-    try{const [rows,h]=await Promise.all([loadVisitorRecords(staff?property:undefined),api<Host[]>('/logbook/hosts'+(staff?'?property='+property:''))]);if(version===scope.current&&key===current.current&&rows){setRecords(rows);setHosts(h);setError('')}}catch(e){if(version===scope.current)setError(message(e))}finally{if(version===scope.current)setLoading(false)}
+    if(!background)setLoading(true)
+    try{const [rows,h]=await Promise.all([loadVisitorRecords(staff?property:undefined),api<Host[]>('/logbook/hosts'+(staff?'?property='+property:''))]);if(version===scope.current&&key===current.current&&rows){setRecords(rows);setHosts(h);if(!background)setError('')}}catch(e){if(version===scope.current&&!background)setError(message(e))}finally{if(version===scope.current)setLoading(false)}
   },[staff,property])
   useEffect(()=>{const timer=setTimeout(()=>void refresh(),0);return()=>{clearTimeout(timer)}},[refresh])
+  useVisitorUpdates(!staff || Boolean(property), () => { if (!busy) void refresh(true) })
   useEffect(()=>{if(dialog==='review'&&declining)declineReason.current?.focus()},[dialog,declining])
-  function close(){setDialog(null);setSelected(null);setPass(null);setScanToken('');setPassAction(null);setError('')}
+  function close(){setDialog(null);setSelected(null);setShareToken('');setScanToken('');setPassAction(null);setError('')}
   async function run(action:()=>Promise<void>){const key=current.current;setBusy(true);setError('');try{await action();if(current.current===key)await refresh()}catch(e){if(current.current===key)setError(message(e))}finally{if(current.current===key)setBusy(false)}}
   const scan=useCallback((token:string)=>{
     const key=current.current;setBusy(true);setError('')
     api<Outcome>('/logbook/properties/'+property+'/scan',{token}).then(result=>{if(current.current!==key)return;if(!result.allowed)throw new Error(result.message);setSelected(result.record!);setScanToken(token);setDialog('verify')}).catch(e=>{if(current.current===key)setError(message(e))}).finally(()=>{if(current.current===key)setBusy(false)})
   },[property])
   const canReview=!staff||account.role==='OWNER'||properties.find(p=>p.id===property)?.can_review===true
-  const scoped=records.filter(r=>!residentId||r.host_application_id===residentId)
+  const scoped=records.filter(r=>(!residentId||r.host_application_id===residentId)&&(!requestId||r.id===requestId))
   const visible=scoped.filter(r=>(!filter||r.display_status===filter)&&`${r.full_name} ${r.contact} ${r.host_name} ${r.room_label} ${r.purpose}`.toLowerCase().includes(query.trim().toLowerCase()))
-  function open(r:VisitorRecord,type:typeof dialog){setSelected(r);setDialog(type);setDeclining(false);setError('');setScanToken('');setPass(null);setPassAction(null)}
+  function open(r:VisitorRecord,type:typeof dialog){setSelected(r);setDialog(type);setDeclining(false);setError('');setScanToken('');setShareToken('');setPassAction(null)}
   function focusQueue(state:VisitState){
     setQuery('');setFilter(state)
     requestAnimationFrame(()=>resultsHeading.current?.focus())
@@ -71,14 +75,17 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
   const footer='Saved to property records. All times are Philippine time. Visitor identity must be checked by authorized staff.'
   async function issue(record:VisitorRecord,replace=false){
     await run(async()=>{
-      const next=await api<SharedPass>('/logbook/visits/'+record.visit_id+'/pass',{replace})
-      setPass(next);setPassAction(null)
+      if(record.visit_id&&(replace||record.display_status!=='REVOKED'&&!record.has_shareable_pass))
+        await api('/logbook/visits/'+record.visit_id+'/pass',{replace})
+      const next=await api<{shareToken:string}>('/logbook/requests/'+record.id+'/share',{})
+      setShareToken(next.shareToken);setPassAction(null)
       if(replace)setNotice('Pass replaced. Share the new link with your guest.')
     })
   }
   function openPass(record:VisitorRecord){
     open(record,'pass');void issue(record)
   }
+  const passRecord = selected && (records.find(record => record.id === selected.id) ?? selected)
   async function review(record:VisitorRecord,action:'APPROVE'|'DECLINE',reason?:FormDataEntryValue|null){
     await run(async()=>{
       await api('/logbook/requests/'+record.id+'/review',{action,reason})
@@ -89,7 +96,7 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
   function visitActions(r:VisitorRecord){
     return <div className="visitor-actions">
       {staff&&canReview&&r.display_status==='PENDING'&&<button className="admin-primary" onClick={()=>open(r,'review')}>Review request</button>}
-      {(r.display_status==='EXPECTED'||r.display_status==='CHECKED_IN'&&r.has_shareable_pass)&&<button className={staff?'admin-secondary':'admin-primary'} onClick={()=>openPass(r)}>Share pass</button>}
+      {['PENDING','EXPECTED','REVOKED'].includes(r.display_status)||r.display_status==='CHECKED_IN'&&r.has_shareable_pass ? <button className={staff?'admin-secondary':'admin-primary'} onClick={()=>openPass(r)}>{r.display_status==='PENDING'?'Share status link':r.display_status==='REVOKED'?'Manage pass':'Share pass'}</button> : null}
       {staff&&['EXPECTED','CHECKED_IN'].includes(r.display_status)&&<button className="admin-primary" onClick={()=>open(r,'verify')}>{r.display_status==='EXPECTED'?'Verify check-in':'Verify checkout'}</button>}
       {canReview&&['PENDING','EXPECTED'].includes(r.display_status)&&<button className="admin-secondary" disabled={busy} onClick={()=>open(r,'cancel')}>Cancel visit</button>}
       {!staff&&['CHECKED_OUT','DECLINED','CANCELLED','EXPIRED','VOIDED'].includes(r.display_status)&&<button className="admin-secondary" onClick={()=>open(r,'request')}>Invite again</button>}
@@ -98,7 +105,7 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
   }
   return <Frame staff={staff} guard={guard} notice={notice} setNotice={setNotice}><div className={'visitor-live'+(!staff?' resident-content':'')}>
     <header className="visitor-heading resident-page-heading">
-      <div><h1>{staff?'Visitor logbook':'Your logbook'}</h1><p>{staff?'Review visits and confirm arrivals and departures for the selected property.':'Invite a guest, then share their pass when the visit is approved.'}</p></div>
+      <div><h1>{staff?'Visitor logbook':'Your logbook'}</h1><p>{staff?'Review visits and confirm arrivals and departures for the selected property.':'Invite a guest and share their private visitor link.'}</p></div>
       {!staff&&<div className="visitor-actions">
         <a className="admin-secondary" href="#/resident/logbook/access-history">Access history</a>
         <button className="admin-primary" onClick={()=>setDialog('request')}>Invite a guest</button>
@@ -116,6 +123,7 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
         <label>Property <select aria-label="Logbook property" disabled={busy} value={property} onChange={e=>{scope.current++;clearVisitorRecords();setRecords([]);setHosts([]);close();setQuery('');setFilter('');setProperty(e.target.value)}}>{properties.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <button className="admin-secondary" disabled={!property||busy} onClick={()=>void run(async()=>{setHistory(await api<History[]>('/logbook/properties/'+property+'/activity'));setDialog('activity')})}>Property activity</button>
         {!guard&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('guards')}>Manage guards</button>}
+        {!guard&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setShowPolicy(true)}>Visitor approval settings</button>}
         {!guard&&property&&<a className="admin-secondary" href={`#/admin/logbook/resident-access?property=${property}`}>Resident access history</a>}
       </div>
     </>}
@@ -128,6 +136,7 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
       <div className="visitor-actions"><button className="admin-secondary" disabled={!visible.length||loading} onClick={csv}>Export CSV</button><button className="admin-secondary" disabled={loading} onClick={()=>void refresh()}>Refresh</button></div>
     </div>
     <section className="visitor-results" aria-labelledby="visitor-results-heading" aria-busy={loading}>
+      {requestId && <a href={guard?'#/guard/logbook':staff?'#/admin/logbook':'#/resident/logbook'}>Show all visits</a>}
       <h2 id="visitor-results-heading" tabIndex={-1} ref={resultsHeading}>{staff&&canReview&&filter==='PENDING'?'Needs review':filter==='CHECKED_IN'?'Who’s inside?':'Visits'}</h2>
       {loading?<p role="status">Loading saved logbook…</p>:!visible.length?<div className="visitor-card"><h3>{scoped.length?'No matching visits':'No visits yet'}</h3><p className="visitor-muted">{scoped.length?'Try another search or filter.':staff?'Invitations and walk-ins will appear here.':'Invite a guest to start a visit.'}</p></div>
         :!staff||filter==='PENDING'&&canReview?<div className="visitor-records">{visible.map(r=><article className="visitor-card visitor-record" key={r.id}>
@@ -142,6 +151,7 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
             <button className="admin-primary" disabled={busy} onClick={()=>open(r,'review')}>Approve visit</button>
             <button className="admin-secondary" disabled={busy} onClick={()=>{open(r,'review');setDeclining(true)}}>Decline visit</button>
             <button className="admin-secondary" disabled={busy} onClick={()=>open(r,'cancel')}>Cancel visit</button>
+            <button className="admin-secondary" onClick={()=>openPass(r)}>Share status link</button>
           </div>:visitActions(r)}
         </article>)}</div>
         :<div className="visitor-table"><table role="table" aria-label="Visit records"><thead role="rowgroup"><tr role="row">{['Visitor','Host / room','Visit times','Status','Actions'].map(s=><th key={s} role="columnheader" scope="col">{s}</th>)}</tr></thead><tbody role="rowgroup">{visible.map(r=><tr key={r.id} role="row">
@@ -169,10 +179,11 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
       if(r){setSelected(r);setDialog('verify')}
       setNotice('Walk-in authorized. Check the guest’s ID before confirming check-in.')
     }else{
-      await api('/logbook/requests',data)
-      close()
-      setNotice('Invitation submitted for approval.')
-      if(register)window.location.hash='/resident/logbook'
+      const record=await api<VisitorRecord>('/logbook/requests',data)
+      open(record,'pass')
+      setNotice(record.display_status==='EXPECTED'?'Visitor pass ready to share.':'Invitation submitted for approval.')
+      const link=await api<{shareToken:string}>('/logbook/requests/'+record.id+'/share',{})
+      setShareToken(link.shareToken)
     }
   })}/></ResidentDialog>}
   {dialog==='review'&&selected&&<ResidentDialog busy={busy} title="Review visit" onClose={close} footerNote=""><Summary record={selected}/>
@@ -185,14 +196,14 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
   </ResidentDialog>}
   {dialog==='pass'&&selected&&<ResidentDialog busy={busy} title="Share pass" onClose={close} footerNote="">
     {error&&<p className="ux-status" data-tone="error" role="alert">{error}</p>}
-    {pass?<><VisitorPassCard key={pass.token} pass={pass}/><ShareVisitorLink key={pass.shareToken} url={new URL('#/visitor-pass/'+pass.shareToken,window.location.href).href}/></>:<p role="status">{busy?'Opening pass…':'The pass is unavailable.'}</p>}
+    {shareToken ? <><LiveGuestPass key={shareToken} shareToken={shareToken}/><ShareVisitorLink key={shareToken} url={new URL('#/visitor-pass/'+shareToken,window.location.href).href}/></> : <p role="status">{busy?'Opening pass…':'The pass is unavailable.'}</p>}
     {!passAction&&<div className="visitor-actions">
-      {!pass&&<button className="admin-secondary" disabled={busy} onClick={()=>void issue(selected)}>Retry opening pass</button>}
-      {selected.display_status==='EXPECTED'&&<button className="admin-secondary" disabled={busy} onClick={()=>{setPassAction('replace');setError('')}}>Replace pass</button>}
-      {pass&&canReview&&<button className="admin-secondary" disabled={busy} onClick={()=>{setPassAction('revoke');setError('')}}>Revoke pass</button>}
+      {!shareToken&&<button className="admin-secondary" disabled={busy} onClick={()=>void issue(selected)}>Retry opening pass</button>}
+      {passRecord&&['EXPECTED','REVOKED'].includes(passRecord.display_status)&&<button className="admin-secondary" disabled={busy} onClick={()=>{setPassAction('replace');setError('')}}>Replace pass</button>}
+      {shareToken&&canReview&&passRecord?.visit_id&&['EXPECTED','CHECKED_IN'].includes(passRecord.display_status)&&<button className="admin-secondary" disabled={busy} onClick={()=>{setPassAction('revoke');setError('')}}>Revoke pass</button>}
     </div>}
-    {passAction==='replace'&&<div className="visitor-form"><p className="visitor-callout">The current link and QR will stop working. Share the new pass with your guest.</p><div className="visitor-actions"><button className="admin-primary" disabled={busy} onClick={()=>void issue(selected,true)}>Confirm replacement</button><button className="admin-secondary" disabled={busy} onClick={()=>setPassAction(null)}>Keep current pass</button></div></div>}
-    {passAction==='revoke'&&<form className="visitor-form" onSubmit={e=>{e.preventDefault();const reason=new FormData(e.currentTarget).get('reason');void run(async()=>{await api('/logbook/visits/'+selected.visit_id+'/pass/revoke',{reason});close();setNotice('Pass revoked. The front desk can still check out an open visit.')})}}>
+    {passAction==='replace'&&passRecord&&<div className="visitor-form"><p className="visitor-callout">The current link and QR will stop working. Share the new pass with your guest.</p><div className="visitor-actions"><button className="admin-primary" disabled={busy} onClick={()=>void issue(passRecord,true)}>Confirm replacement</button><button className="admin-secondary" disabled={busy} onClick={()=>setPassAction(null)}>Keep current pass</button></div></div>}
+    {passAction==='revoke'&&passRecord?.visit_id&&<form className="visitor-form" onSubmit={e=>{e.preventDefault();const reason=new FormData(e.currentTarget).get('reason');void run(async()=>{await api('/logbook/visits/'+passRecord.visit_id+'/pass/revoke',{reason});close();setNotice('Pass revoked. The front desk can still check out an open visit.')})}}>
       <label>Reason for revoking<textarea name="reason" required maxLength={1000}/></label><div className="visitor-actions"><button className="admin-primary" disabled={busy}>Confirm revocation</button><button type="button" className="admin-secondary" disabled={busy} onClick={()=>setPassAction(null)}>Keep current pass</button></div>
     </form>}
   </ResidentDialog>}
@@ -204,6 +215,8 @@ export default function LiveLogbook({staff=false,register=false,residentId=''}:{
   </ResidentDialog>}
   {dialog==='resident-movement'&&<RecordResidentMovement property={property} propertyName={properties.find(item=>item.id===property)?.name??''}
     onClose={close} onRecorded={message=>{close();setNotice(message)}} />}
+  {showPolicy&&<VisitorApprovalSettings property={property} onClose={()=>setShowPolicy(false)}
+    onSaved={()=>{setShowPolicy(false);setNotice('Visitor approval settings saved.')}} />}
   </Frame>
 }
 function VisitBadge({record}:{record:VisitorRecord}){
@@ -231,6 +244,7 @@ function Summary({record:r}:{record:VisitorRecord}){
 
 function VisitorForm({hosts,previous,walkin,busy,error,onSubmit}:{hosts:Host[];previous:VisitorRecord|null;walkin:boolean;busy:boolean;error:string;onSubmit:(data:object)=>Promise<void>}){
   const [tenancyId,setTenancyId]=useState(previous?.tenancy_id||'')
+  const [clientRequestId]=useState(() => crypto.randomUUID())
   const [schedule,setSchedule]=useState(false)
   const feedback=useFormFeedback()
   const today=philippineToday()
@@ -247,7 +261,7 @@ function VisitorForm({hosts,previous,walkin,busy,error,onSubmit}:{hosts:Host[];p
     if(!feedback.validate(form,issues))return
 
     const visitor={tenancyId:chosenHost,fullName:fields.get('fullName'),contact,purpose:fields.get('purpose'),plannedDate:plannedDate||null}
-    void onSubmit(walkin?{visitor,hostAuthorized:fields.get('hostAuthorized')==='on',reason:fields.get('reason')}:visitor)
+    void onSubmit(walkin?{visitor,hostAuthorized:fields.get('hostAuthorized')==='on',reason:fields.get('reason')}:{...visitor,clientRequestId,guestEmail:String(fields.get('guestEmail')||'').trim()||null})
   }
   return <form className="visitor-form" noValidate onSubmit={submit} onChange={e=>{
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement) feedback.clear(e.target.name)
@@ -261,6 +275,8 @@ function VisitorForm({hosts,previous,walkin,busy,error,onSubmit}:{hosts:Host[];p
     {(walkin||hosts.length>1)&&<label>Host / room<select name="tenancyId" required value={chosenHost} onChange={e=>setTenancyId(e.target.value)} {...feedback.fieldProps('tenancyId')}><option value="" disabled>Select active host</option>{hosts.map(h=><option value={h.id} key={h.id}>{h.full_name} · {h.property_name} / {h.label}</option>)}</select>{feedback.fieldError('tenancyId')}</label>}
     {!hosts.length&&<p role="alert">No active hosts available. An active tenancy is required.</p>}
     {!walkin&&<div className="visitor-schedule">
+      <label>Guest email (optional)<input name="guestEmail" type="email" maxLength={254} {...feedback.fieldProps('guestEmail')}/>{feedback.fieldError('guestEmail')}</label>
+      <p className="visitor-muted">Add their email to send the private link when their pass is ready.</p>
       <button className="admin-link-button" type="button" aria-expanded={schedule} aria-controls="visitor-planned-date" onClick={()=>{setSchedule(!schedule);feedback.clear('plannedDate')}}>Planning for another day?</button>
       <div id="visitor-planned-date">{schedule&&<label>Visit date (optional, Philippine time)<input name="plannedDate" type="date" min={today} {...feedback.fieldProps('plannedDate')}/>{feedback.fieldError('plannedDate')}</label>}</div>
     </div>}
@@ -268,7 +284,7 @@ function VisitorForm({hosts,previous,walkin,busy,error,onSubmit}:{hosts:Host[];p
       <label className="visitor-check"><input type="checkbox" required name="hostAuthorized" {...feedback.fieldProps('hostAuthorized')}/>I confirmed this visit with the active host.</label>{feedback.fieldError('hostAuthorized')}
       <label>Host authorization details<textarea name="reason" required maxLength={1000} {...feedback.fieldProps('reason')}/>{feedback.fieldError('reason')}</label>
     </>}
-    <p className="visitor-callout">{walkin?'Next, check the visitor’s ID and confirm check-in.':schedule?'Staff review the invitation. If you choose a date, the pass allows entry that day after approval.':'Staff review the invitation. Once approved, your guest has 24 hours to check in.'}</p>
+    <p className="visitor-callout">{walkin?'Next, check the visitor’s ID and confirm check-in.':hosts.find(host=>host.id===chosenHost)?.require_visitor_approval?'Staff review this invitation. You can share the guest link while it’s waiting.':schedule?'The pass is ready to share and allows entry on the selected day.':'The pass is ready to share and allows entry for 24 hours.'}</p>
     <button className="admin-primary" disabled={busy||!hosts.length}>{busy?'Saving…':walkin?'Authorize walk-in':'Send invitation'}</button>
   </form>
 }

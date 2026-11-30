@@ -11,8 +11,8 @@ const guardEmail='guard-'+Date.now()+'@example.test',guardPassword='Browser-guar
 let resident,property,request,visit,token,sharedRoute,restartVisitId,restartPassHash,scheduledRequest,manualVisit
 async function wait(expression){for(let i=0;i<150;i++){if(await b.evaluate(expression))return;await b.pause(100)}throw Error('Timed out waiting for a browser condition')}
 async function text(value){await wait('document.body.innerText.includes('+JSON.stringify(value)+')')}
-async function api(endpoint,body){
-  return b.evaluate('(async()=>{const headers={};const body='+JSON.stringify(body)+';if(body!==undefined){const c=await(await fetch("/api/auth/csrf")).json();headers[c.headerName]=c.token;headers["Content-Type"]="application/json"}const r=await fetch("/api"+'+JSON.stringify(endpoint)+',{method:body===undefined?"GET":"POST",headers,body:body===undefined?undefined:JSON.stringify(body)});const text=await r.text();return {status:r.status,data:text?JSON.parse(text):null}})()')
+async function api(endpoint,body,method=body===undefined?'GET':'POST'){
+  return b.evaluate('(async()=>{const headers={};const body='+JSON.stringify(body)+';if(body!==undefined){const c=await(await fetch("/api/auth/csrf")).json();headers[c.headerName]=c.token;headers["Content-Type"]="application/json"}const r=await fetch("/api"+'+JSON.stringify(endpoint)+',{method:'+JSON.stringify(method)+',headers,body:body===undefined?undefined:JSON.stringify(body)});const text=await r.text();return {status:r.status,data:text?JSON.parse(text):null}})()')
 }
 async function button(label,scope=''){
   const selector=JSON.stringify(scope?scope+' button':'button')
@@ -39,18 +39,19 @@ try{
   await login(owner,ownerPassword)
   resident=(await api('/owner/admissions')).data.find(a=>a.tenancy_status==='ACTIVE'&&a.email.startsWith('resident-'));assert.ok(resident)
   property=(await api('/logbook/properties')).data[0].id
+  assert.equal((await api('/logbook/properties/'+property+'/policy',{requireApproval:true},'PUT')).status,204)
   await b.check('Resident can invite from the old direct route with just name and purpose',async()=>{
     await login(resident.email,residentPassword);await b.navigate('/resident/logbook/register');await text('Invite a guest')
     await b.fill('input[name=fullName]','QR Browser Visitor');await b.fill('input[name=purpose]','Family visit')
     assert.equal(await b.evaluate('document.querySelectorAll("dialog input[type=date], dialog input[type=datetime-local]").length'),0)
-    await b.screenshot('1440-invite');await b.submit('dialog form');await text('QR Browser Visitor')
+    await b.screenshot('1440-invite');await b.submit('dialog form');await text('Invitation submitted for approval.');await b.escape();await text('QR Browser Visitor')
     const r=(await records()).find(r=>r.full_name==='QR Browser Visitor')
     assert.equal(r.display_status,'PENDING');assert.equal(r.visit_id,null);assert.equal(r.contact,'');assert.equal(r.arrival,null);request=r.id
   })
   await b.check('The optional date is accepted and an untimed request stays separate',async()=>{
     await b.viewport(390);await button('Invite a guest');await button('Planning for another day?','dialog')
     await b.fill('dialog input[name=fullName]','Planned Browser Guest');await b.fill('dialog input[name=contact]','09171234567');await b.fill('dialog input[name=purpose]','Scheduled visit');await b.fill('dialog input[name=plannedDate]',futureDate)
-    await geometry();await b.screenshot('390-optional-date');await b.submit('dialog form');await text('Planned Browser Guest')
+    await geometry();await b.screenshot('390-optional-date');await b.submit('dialog form');await wait('Boolean(document.querySelector("dialog input[readonly]"))');await b.escape();await text('Planned Browser Guest')
     const r=(await records()).find(r=>r.full_name==='Planned Browser Guest');assert.equal(r.planned_date,futureDate);assert.equal(r.departure,null);scheduledRequest=r.id
   })
   await b.check('Owner sees both decisions on the review card and a decline requires a reason',async()=>{

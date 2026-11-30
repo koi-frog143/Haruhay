@@ -1,5 +1,6 @@
 package com.haruhay.backend.registration;
 
+import com.haruhay.backend.storage.PrivateImage;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -17,16 +18,20 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api")
 public class ResidentProfileController {
     public record Profile(@NotBlank @Size(max=100) String fullName,
-                          @NotBlank @Pattern(regexp="[+()0-9 .-]{7,25}") String mobile) {}
+                          @NotBlank @Pattern(regexp="[+()0-9 .-]{7,25}") String mobile,
+                          @Size(max=40) String nickname) {}
     public record EmailRequest(@NotBlank @Email @Size(max=254) String email,
                                @NotBlank @Size(max=72) String currentPassword) {
         @Override public String toString() { return "EmailRequest[redacted]"; }
@@ -54,13 +59,44 @@ public class ResidentProfileController {
         this.ttl=ttl;
     }
 
-    @PutMapping("/resident/profile")
+    @PutMapping(path="/resident/profile",consumes=MediaType.APPLICATION_JSON_VALUE)
     @Transactional
     public Map<String,Object> save(Principal user,@Valid @RequestBody Profile profile) {
+        return saveProfile(user,profile,null,false);
+    }
+
+    @PutMapping(path="/resident/profile",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public Map<String,Object> saveWithPhoto(Principal user,@Valid @RequestPart("profile") Profile profile,
+            @RequestPart(name="photo",required=false) MultipartFile photo,
+            @RequestParam(defaultValue="false") boolean removePhoto) {
+        if (photo!=null && removePhoto)
+            throw new FlowException(400,"PROFILE_PHOTO_INVALID","Choose either a new photo or removal.");
+        var image=photo==null?null:PrivateImage.read(photo,"PROFILE_PHOTO_INVALID");
+        return saveProfile(user,profile,image,removePhoto);
+    }
+
+    @GetMapping("/resident/profile/photo")
+    @Transactional
+    public ResponseEntity<byte[]> photo(Principal user) {
+        var account=activeAccount(user.getName());
+        return db.query("SELECT content_type,image_data FROM resident_profile_photos WHERE account_id=?",
+            (row,index)->PrivateImage.response(row.getString(1),row.getBytes(2)),account.get("id"))
+            .stream().findFirst().orElseGet(()->ResponseEntity.notFound().build());
+    }
+
+    private Map<String,Object> saveProfile(Principal user,Profile profile,PrivateImage.Image image,boolean removePhoto) {
         if (profile.mobile().replaceAll("[^0-9]","").length()<7)
             throw new FlowException(400,"MOBILE_INVALID","Enter a valid mobile number.");
         UUID account=(UUID)activeAccount(user.getName()).get("id");
-        db.update("UPDATE accounts SET full_name=?,contact=? WHERE id=?",profile.fullName().strip(),profile.mobile().strip(),account);
+        String nickname=profile.nickname()==null?null:profile.nickname().strip();
+        if (nickname!=null && nickname.codePoints().anyMatch(Character::isISOControl))
+            throw new FlowException(400,"NICKNAME_INVALID","Enter a nickname on one line.");
+        db.update("UPDATE accounts SET full_name=?,contact=?,nickname=CASE WHEN ? THEN ? ELSE nickname END WHERE id=?",
+            profile.fullName().strip(),profile.mobile().strip(),nickname!=null,nickname==null||nickname.isEmpty()?null:nickname,account);
+        if (image!=null || removePhoto) db.update("DELETE FROM resident_profile_photos WHERE account_id=?",account);
+        if (image!=null) db.update("INSERT INTO resident_profile_photos(account_id,version,content_type,image_data) VALUES(?,?,?,?)",
+            account,UUID.randomUUID(),image.type(),image.data());
         audit(account,"PROFILE_UPDATED",null);
         return accounts.account(user.getName());
     }

@@ -213,6 +213,58 @@ button:disabled { opacity: .62; cursor: not-allowed; }
   flex-shrink: 0;
 }
 .workspace-brand img { display: block; object-fit: contain; }
+
+.resident-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--powder);
+  color: var(--ink);
+  font-weight: 700;
+}
+.resident-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar > .resident-avatar { width: 100%; height: 100%; }
+.profile-photo-editor { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.profile-photo-editor > .resident-avatar { width: 66px; height: 66px; }
+.profile-photo-editor > label { flex: 1 1 min(100%, 220px); min-width: 0; }
+.profile-photo-editor small { color: var(--muted); }
+.resident-account > strong { max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; }
+.notification-launch { position: relative; }
+.notification-count {
+  position: absolute;
+  inset: -2px -2px auto auto;
+  display: grid;
+  place-items: center;
+  min-inline-size: 19px;
+  height: 19px;
+  padding-inline: 3px;
+  border: 1px solid var(--surface);
+  border-radius: 20px;
+  background: #a12638;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.resident-inbox-launch > .notification-count { display: grid; }
+.notification-marker { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #a12638; }
+.notification-prompt {
+  position: fixed;
+  inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
+  z-index: 16;
+  width: max-content;
+  max-width: min(420px, calc(100% - 32px));
+  border-inline-start-color: #a12638;
+  font-size: 14px;
+}
+.notification-prompt > :is(a, .admin-link-button) { flex: 0 0 auto; }
+.resident-inbox .notification-unread { border-inline-start: 3px solid #a12638; background: var(--warm); }
+.visitor-status.state-revoked { background: var(--error-bg); color: var(--error-ink); }
+.visitor-status.state-expected { background: var(--success-bg); color: var(--success-ink); }
 .workspace-brand img:first-child { width: 32px; height: 32px; }
 .workspace-brand img:last-child { width: 96px; height: 26px; }
 .workspace-brand.workspace-mobile-brand { display: none; }

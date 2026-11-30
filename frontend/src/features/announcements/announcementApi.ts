@@ -30,7 +30,7 @@ export function useNoticeList<T>(load: () => Promise<T[]>, enabled = true) {
     if (!enabled) return
     let active = true
     load().then(data => {
-      if (active) setRows(data)
+      if (active) { setRows(data); setError('') }
     }).catch(error => {
       if (active) setError(error instanceof Error ? error.message : 'Could not load announcements.')
     }).finally(() => {
@@ -43,5 +43,5 @@ export function useNoticeList<T>(load: () => Promise<T[]>, enabled = true) {
     setError('')
     setRevision(value => value + 1)
   }
-  return { rows, loading, error, refresh }
+  return { rows, loading, error, refresh, refreshQuietly: () => setRevision(value => value + 1) }
 }

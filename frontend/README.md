@@ -27,6 +27,8 @@ Visit `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8080` by
 
 The app uses the signed-in account and server records for protected workspaces. Room listing drafts and payment channel preferences can use account-scoped browser storage.
 
+Residents can add a nickname and a private JPEG or PNG profile picture under **My profile → Edit profile**. The nickname appears in the greeting and account menu. Agreements, receipts, and visitor verification use the account name. The notification bell shows unread activity and links to the affected record. [Canva mockups](https://canva.link/lveprs0w1r5lhub)
+
 ## Warm Editorial design
 
 The shared palette lives in [base.css](src/shared/styles/base.css), and workspace patterns are in [HaruhayUI.css](src/shared/styles/HaruhayUI.css). The design uses local DM Sans for the interface and Instrument Serif Italic for the homepage headline. [Approved Figma page](https://www.figma.com/design/BrWLcw8zdtGPEEXgmSzRJ4/?node-id=174-34) · [Instrument Serif license](public/assets/landing/instrument-serif-OFL.txt)

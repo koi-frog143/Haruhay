@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { getWorkspaceSession, signOutWorkspace } from '../app/workspaceSession'
 import WorkspaceBrand from './WorkspaceBrand'
+import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../features/notifications/ResidentInbox'
+import { useLiveInbox } from '../features/notifications/useLiveInbox'
 
 type Props = {
   title: string
@@ -14,6 +17,8 @@ type Props = {
 
 export default function StaffWorkspace({ title, home, section, notice, onNotice, actions, children }: Props) {
   const account = getWorkspaceSession()?.account
+  const inbox = useLiveInbox('guard', account?.role === 'GUARD' ? account.id : undefined)
+  const [inboxOpen, setInboxOpen] = useState(false)
   const onHome = window.location.hash === home
   return <main className="staff-workspace">
     <a className="ux-skip" href="#staff-main" onClick={event => {
@@ -31,6 +36,9 @@ export default function StaffWorkspace({ title, home, section, notice, onNotice,
         <div className="staff-header-actions">
           {account && <span className="staff-account-name">{account.full_name}</span>}
           {actions}
+          {account?.role === 'GUARD' && <button type="button" className="admin-secondary notification-launch" aria-label={`Notifications (${inbox.unread} unread)`} onClick={() => { setInboxOpen(true); void inbox.refresh() }}>
+            <img src="./assets/dashboard/icon-bell.svg" width="19" height="19" alt="" /><UnreadBadge count={inbox.unread} />
+          </button>}
           <button className="admin-secondary" onClick={() => void signOutWorkspace().catch(error => onNotice(error instanceof Error ? error.message : 'Could not sign out. Please try again.'))}>Sign out</button>
         </div>
       </header>
@@ -38,6 +46,8 @@ export default function StaffWorkspace({ title, home, section, notice, onNotice,
         {notice && <div className="ux-toast" role="status">{notice}<button className="admin-link-button" onClick={() => onNotice('')}>Dismiss</button></div>}
         {children}
       </div>
+      <NotificationPrompt inbox={inbox} role="guard" onOpen={() => setInboxOpen(true)} />
+      {inboxOpen && <ResidentInbox role="guard" inbox={inbox} onClose={() => setInboxOpen(false)} />}
     </div>
   </main>
 }
