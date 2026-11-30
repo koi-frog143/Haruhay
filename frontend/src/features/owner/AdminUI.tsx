@@ -19,7 +19,18 @@ export function AdminMetrics({ items, node }: { node: string; items: Array<{ lab
   })}</section>
 }
 export function AdminTable({ columns, rows, empty = 'No records match the current filters.' }: { columns: string[]; rows: Array<{ key: string; cells: ReactNode[] }>; empty?: string }) {
-  return <div className="admin-table-wrap"><table className="admin-table"><caption className="visually-hidden">{columns.join(', ')}</caption><thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead><tbody>{rows.length ? rows.map(row => <tr key={row.key}>{row.cells.map((cell, index) => index === 0 ? <th scope="row" data-label={columns[index]} key={index}>{cell}</th> : <td data-label={columns[index]} key={index}>{cell}</td>)}</tr>) : <tr><td colSpan={columns.length} className="admin-empty">{empty}</td></tr>}</tbody></table></div>
+  if (!rows.length) return <p className="admin-panel admin-table-empty">{empty}</p>
+
+  return <div className="admin-table-wrap">
+    <table className="admin-table">
+      <caption className="visually-hidden">{columns.join(', ')}</caption>
+      <thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+      <tbody>{rows.map(row => <tr key={row.key}>{row.cells.map((cell, index) =>
+        index === 0 ? <th scope="row" data-label={columns[index]} key={index}>{cell}</th>
+          : <td data-label={columns[index]} key={index}>{cell}</td>,
+      )}</tr>)}</tbody>
+    </table>
+  </div>
 }
 export function AdminStatus({ children }: { children: ReactNode }) { return <span className={'admin-status status-' + String(children).toLowerCase().replace(/[^a-z0-9]+/gu, '-')}>{children}</span> }
 export function AdminEmpty({ title = 'Record not found', children }: { title?: string; children?: ReactNode }) { return <section className="admin-panel"><h1>{title}</h1><p>{children ?? 'This record is unavailable.'}</p><a href="#/admin/dashboard">Back to admin dashboard</a></section> }
