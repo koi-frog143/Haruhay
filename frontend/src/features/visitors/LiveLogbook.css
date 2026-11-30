@@ -30,7 +30,6 @@
 .visitor-guest-page { min-height: 100vh; display: grid; align-content: start; justify-items: center; gap: 20px; padding: 24px 16px; color: var(--ink); background: var(--cream); }
 .visitor-guest-page header { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; }
 .visitor-guest-page .visitor-card { width: min(100%, 420px); text-align: center; }
-.visitor-guest-page .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .visitor-pass h2, .visitor-pass p, .visitor-pass-window { margin: 0; }
 .visitor-pass img { width: min(100%, 256px); height: auto; }
 .visitor-pass-window { display: grid; gap: 8px; line-height: 1.5; }

@@ -23,6 +23,7 @@ try {
     window.accountRequests = 0
     window.sessionResponse = 200
     window.holdSessionResponse = false
+    window.maintenanceTickets = []
     const identity = { id: 'test-' + role, role, email: 'test@example.test',
       full_name: role === 'OWNER' ? 'Test Owner' : 'Test Resident', contact: '', email_verified: true }
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -35,6 +36,7 @@ try {
       if (url === '/api/account/admissions') return json([{ id: 'stay', status: 'APPROVED', tenancy_status: 'ACTIVE', property_name: 'Test House', room_label: '101' }])
       if (url === '/api/resident/notifications/unread-count') return json({ unread: 0 })
       if (url === '/api/owner/payment-collections') return json({ outstanding: 0, period: '2026-11', months: {} })
+      if (url === '/api/maintenance/tickets') return json(window.maintenanceTickets)
       if (typeof url === 'string' && url.startsWith('/api/')) return json([])
       return realFetch(url, init)
     }
@@ -80,6 +82,33 @@ try {
     await browser.click('[data-tone="warning"] button')
     await waitFor('!document.body.innerText.includes("Retry refresh")')
     assert.equal(await browser.evaluate('window.workspaceLoadingFrames'), 0)
+  })
+
+  await browser.check('Maintenance uses an empty panel and keeps populated table captions visually hidden', async () => {
+    await browser.click('a[href="#/admin/maintenance"]')
+    await heading('Maintenance queue')
+    await waitFor('document.querySelector(".admin-table-empty")?.textContent === "No requests need assignment."')
+    assert.equal(await browser.evaluate('!!document.querySelector(".maintenance-list table")'), false)
+
+    await browser.evaluate(`window.maintenanceTickets = [{
+      id: 'repair', ticket_number: 'MT-101', property_id: 'house', property_name: 'Test House',
+      room_label: '101', category_label: 'Plumbing', description: 'Loose faucet', location: 'Room 101',
+      priority: 'ROUTINE', status: 'SUBMITTED', needs_assignment: true, submitted_at: new Date().toISOString()
+    }]`)
+    await browser.click('.maintenance-inline-actions button:last-child')
+    await waitFor('Boolean(document.querySelector(".maintenance-list tbody a"))')
+    for (const width of [1440, 390]) {
+      await browser.viewport(width)
+      assert.deepEqual(await browser.evaluate(`(() => {
+        const caption = document.querySelector('.maintenance-list caption')
+        return { text: caption.textContent, clip: getComputedStyle(caption).clipPath }
+      })()`), { text: 'Issue, Ticket, Location, Status', clip: 'inset(50%)' })
+      assert.equal(await browser.evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+    }
+    await browser.fill('.maintenance-live-toolbar input[type=search]', 'unmatched repair')
+    await waitFor('Boolean(document.querySelector(".admin-table-empty"))')
+    assert.equal(await browser.evaluate('!!document.querySelector(".maintenance-list table")'), false)
+    await browser.viewport(1440)
   })
 
   await browser.check('Expired sessions clear the workspace and return to sign-in', async () => {
