@@ -53,7 +53,9 @@ class VisitorPassKeys {
     }
 
     String scan(UUID credential) { return "haruhay:visit:" + derive(credential, "scan"); }
+    boolean configured() { return key!=null; }
     String share(UUID credential) { return derive(credential, "share"); }
+    String statusLink(UUID link) { return derive(link, "status"); }
 
     private String derive(UUID credential, String purpose) {
         if (key == null) throw new FlowException(503, "VISITOR_FLOW", "Visitor pass sharing is not configured.");

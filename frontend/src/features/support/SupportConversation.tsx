@@ -5,6 +5,7 @@ import { api } from '../auth/registrationApi'
 import type { SupportDetail, SupportRole, SupportStatus } from './supportApi'
 import { supportStatus } from './supportApi'
 import { philippineTime } from '../visitors/visitorApi'
+import { useLiveRecordRefresh } from '../notifications/useLiveInbox'
 import './Support.css'
 
 export default function SupportConversation({ role, id, initialDetail, busy, setBusy, onChanged, onDraftChange }: {
@@ -31,6 +32,7 @@ export default function SupportConversation({ role, id, initialDetail, busy, set
     })
     return () => { current = false }
   }, [initialDetail, path, retry])
+  useLiveRecordRefresh('SUPPORT', () => { if (!busy) setRetry(value => value + 1) })
 
   function refresh() {
     setDetail(undefined)

@@ -6,11 +6,12 @@ import { api } from '../auth/registrationApi'
 import ResidentDialog from '../../shared/ResidentDialog'
 import SupportConversation from './SupportConversation'
 import { supportStatus } from './supportApi'
-import type { SupportPage, SupportSummary } from './supportApi'
+import type { SupportPage } from './supportApi'
 import { philippineTime } from '../visitors/visitorApi'
 import { getWorkspaceSession } from '../../app/workspaceSession'
+import { useLiveRecordRefresh } from '../notifications/useLiveInbox'
 
-export default function OwnerSupportInbox() {
+export default function OwnerSupportInbox({ threadId }: { threadId: string }) {
   const properties = getWorkspaceSession()?.properties.filter(property => !property.sample) ?? []
   const [property, setProperty] = useState(properties[0]?.id ?? '')
   return <AdminLayout active="Support" node="18:2184">
@@ -21,18 +22,18 @@ export default function OwnerSupportInbox() {
           {properties.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
       </div>
-      <PropertyInbox key={property} property={property} />
+      <PropertyInbox key={property} property={property} initialId={threadId} />
     </div> : <p><a href="#/admin/property">Add a property</a> to receive support requests.</p>}
   </AdminLayout>
 }
 
-function PropertyInbox({ property }: { property: string }) {
+function PropertyInbox({ property, initialId }: { property: string; initialId: string }) {
   const [filters, setFilters] = useState('')
   const [page, setPage] = useState(0)
   const [retry, setRetry] = useState(0)
   const [data, setData] = useState<SupportPage>()
   const [error, setError] = useState('')
-  const [selected, setSelected] = useState<SupportSummary>()
+  const [selected, setSelected] = useState(initialId)
   const [busy, setBusy] = useState(false)
   const [replyDraft, setReplyDraft] = useState(false)
   useEffect(() => {
@@ -47,6 +48,7 @@ function PropertyInbox({ property }: { property: string }) {
     })
     return () => { current = false }
   }, [property, filters, page, retry])
+  useLiveRecordRefresh('SUPPORT', () => { if (!busy) setRetry(value => value + 1) })
 
   function refresh() {
     setData(undefined)
@@ -91,7 +93,7 @@ function PropertyInbox({ property }: { property: string }) {
           <strong className="support-message">{request.subject}</strong>, request.residentName,
           <AdminStatus>{supportStatus[request.status]}</AdminStatus>,
           <time dateTime={request.updatedAt}>{philippineTime(request.updatedAt)}</time>,
-          <button type="button" className="admin-secondary" onClick={() => setSelected(request)}
+          <button type="button" className="admin-secondary" onClick={() => setSelected(request.id)}
             aria-label={`Open request ${request.subject}`}>View conversation</button>,
         ] }))} />
       {(page > 0 || data.hasNext) && <div className="support-actions" aria-label="Support inbox pages">
@@ -101,8 +103,8 @@ function PropertyInbox({ property }: { property: string }) {
       </div>}
     </>}
     {selected && <ResidentDialog title="Support conversation" eyebrow="RESIDENT SUPPORT" busy={busy} hasUnsavedChanges={replyDraft}
-      onClose={() => { setReplyDraft(false); setSelected(undefined) }} dismissOnBackdrop={false} footerNote="">
-      <SupportConversation key={selected.id} role="owner" id={selected.id} busy={busy} setBusy={setBusy}
+      onClose={() => { setReplyDraft(false); setSelected('') }} dismissOnBackdrop={false} footerNote="">
+      <SupportConversation key={selected} role="owner" id={selected} busy={busy} setBusy={setBusy}
         onDraftChange={setReplyDraft} onChanged={() => { setPage(0); refresh() }} />
     </ResidentDialog>}
   </>

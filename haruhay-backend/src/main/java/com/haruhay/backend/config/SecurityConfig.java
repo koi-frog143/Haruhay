@@ -49,7 +49,8 @@ public class SecurityConfig {
             .stream().findFirst().orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
     }
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, AttemptLimiter limiter,
-            @Qualifier("passwordRecoveryIpLimiter") AttemptLimiter recoveryLimiter, JdbcTemplate db) throws Exception {
+            @Qualifier("passwordRecoveryIpLimiter") AttemptLimiter recoveryLimiter, JdbcTemplate db, java.time.Clock clock) throws Exception {
+        var guestUpdatesLimiter=new AttemptLimiter(300,clock);
         // Masked, session-backed CSRF tokens come from /api/auth/csrf, including after login/logout.
         http.authorizeHttpRequests(a -> a
             .requestMatchers("/api/public/**", "/api/auth/csrf", "/api/auth/login").permitAll()
@@ -99,12 +100,13 @@ public class SecurityConfig {
             @Override protected void doFilterInternal(HttpServletRequest q, HttpServletResponse s, FilterChain chain)
                     throws ServletException, IOException {
                 boolean recoveryRequest=q.getRequestURI().equals("/api/public/password-reset/request");
+                boolean guestUpdate=q.getRequestURI().equals("/api/public/visitor-pass/updates");
                 if ((q.getRequestURI().startsWith("/api/public/") && !q.getRequestURI().endsWith("/health"))
                         || q.getRequestURI().equals("/api/auth/login") || q.getRequestURI().equals("/api/account/verification")
                         || q.getRequestURI().equals("/api/resident/profile/email")
                         || q.getRequestURI().matches("/api/(account|owner)/admissions/[^/]+/(activate|resend)")
                         || q.getRequestURI().matches("/api/logbook/properties/[^/]+/(scan|visits/[^/]+/movement)")) {
-                    if (!(recoveryRequest?recoveryLimiter:limiter).allow(q.getRemoteAddr())) {
+                    if (!(guestUpdate?guestUpdatesLimiter:recoveryRequest?recoveryLimiter:limiter).allow(q.getRemoteAddr())) {
                         s.setStatus(429); s.setHeader("Retry-After", "600"); s.setContentType("application/json");
                         s.getWriter().write("{\"message\":\"Too many attempts. Try again in ten minutes.\"}"); return;
                     }

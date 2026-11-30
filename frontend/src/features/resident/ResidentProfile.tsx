@@ -5,44 +5,47 @@ import type { Account, Delivery } from '../auth/registrationApi'
 import { ResidentTransferOffers } from './ResidentTenancy'
 import ResidentDialog from '../../shared/ResidentDialog'
 import ResidentPreferencesDialog from '../notifications/ResidentPreferencesDialog'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import ResidentLayout from './ResidentLayout'
-import { getResidentProfile, profileInitials } from './profileData'
+import { getResidentProfile, residentPhotoUrl } from './profileData'
+import ResidentAvatar from './ResidentAvatar'
 import './ResidentProfile.css'
 import { getCurrentResident } from '../owner/residentsData'
 import { useWorkspaceData } from '../../shared/workspaceStore'
 
 export default function ResidentProfile() {
-  const [profile, setProfile] = useState(getResidentProfile)
+  const profile = useWorkspaceData(getResidentProfile)
   const resident = useWorkspaceData(getCurrentResident)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [photo, setPhoto] = useState<File>()
+  const [removePhoto, setRemovePhoto] = useState(false)
+  const [preview, setPreview] = useState('')
   const [changeEmail, setChangeEmail] = useState(false)
   const [livePreferences, setLivePreferences] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const form = useRef<HTMLFormElement>(null)
-
+  useEffect(() => { document.title = 'My profile | Haruhay' }, [])
   useEffect(() => {
-    document.title = 'My profile | Haruhay'
-    const update = () => setProfile(getResidentProfile())
-    window.addEventListener('haruhay-profile-updated', update)
-    return () => window.removeEventListener('haruhay-profile-updated', update)
-  }, [])
+    if (!photo) return
+    return () => { URL.revokeObjectURL(preview) }
+  }, [photo, preview])
 
   function openDialog() {
     setError('')
-    // Reset unsaved edits each time the native dialog opens.
-    form.current?.reset()
-    dialog.current?.showModal()
+    setPhoto(undefined)
+    setRemovePhoto(false)
+    setPreview('')
+    setEditing(true)
   }
 
   function closeDialog() {
     if (busy) return
     setError('')
-    form.current?.reset()
-    dialog.current?.close()
+    setPhoto(undefined)
+    setPreview('')
+    setEditing(false)
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -68,10 +71,17 @@ export default function ResidentProfile() {
     try {
       setBusy(true)
       setError('')
-      const account = await api<Account>('/resident/profile', { fullName, mobile }, 'PUT')
+      const profileFields = { fullName, mobile, nickname: String(data.get('nickname') ?? '').trim() }
+      const request = new FormData()
+      request.append('profile', new Blob([JSON.stringify(profileFields)], { type: 'application/json' }))
+      if (photo) request.append('photo', photo)
+      if (removePhoto) request.append('removePhoto', 'true')
+      const account = await api<Account>('/resident/profile', request, 'PUT')
       await loadWorkspaceSession(account)
       window.dispatchEvent(new Event('haruhay-profile-updated'))
-      dialog.current?.close()
+      setEditing(false)
+      setPhoto(undefined)
+      setPreview('')
       setNotice('Your profile was saved.')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save your changes. Try again.')
@@ -92,10 +102,10 @@ export default function ResidentProfile() {
         <section className="profile-panel profile-account" aria-labelledby="profile-account-title">
           <h2 id="profile-account-title">Resident account</h2>
           <div className="profile-avatar" aria-hidden="true">
-            <img src="./assets/dashboard/profile-avatar.svg" width="127" height="127" alt="" />
-            <span>{profileInitials(profile.fullName)}</span>
+            <ResidentAvatar name={profile.nickname || profile.fullName} source={residentPhotoUrl(profile.photoVersion)} />
           </div>
           <h3>{profile.fullName}</h3>
+          {profile.nickname && <p>Nickname · {profile.nickname}</p>}
           <p>{resident.room} · Resident</p>
           <span className="profile-verified">{resident.status.toUpperCase()}{resident.verified ? ' · VERIFIED' : ' · NOT VERIFIED'}</span>
           <button className="profile-edit" type="button" onClick={openDialog}>Edit profile</button>
@@ -126,24 +136,37 @@ export default function ResidentProfile() {
       <ConfirmedAgreement />
     </div>
 
-    <dialog className="profile-dialog" ref={dialog} aria-labelledby="profile-dialog-title" aria-describedby="profile-dialog-description" onCancel={event => { if (busy) event.preventDefault() }} onClick={event => { if (event.target === event.currentTarget) closeDialog() }}>
-      <div className="profile-dialog-heading">
-        <h2 id="profile-dialog-title">Edit my profile</h2>
-        <button type="button" aria-label="Close dialog" onClick={closeDialog} disabled={busy}>×</button>
-      </div>
-      <p className="profile-dialog-eyebrow">RESIDENT ACCOUNT</p>
-      <p className="profile-dialog-description" id="profile-dialog-description">Update your contact information and personal details.</p>
-      <form ref={form} key={JSON.stringify(profile)} onSubmit={save}>
+    {editing && <ResidentDialog title="Edit my profile" onClose={closeDialog} busy={busy} dismissOnBackdrop={false} footerNote="">
+      <form className="registration-form" onSubmit={save}>
+        <div className="profile-photo-editor">
+          <ResidentAvatar name={profile.nickname || profile.fullName} source={preview || (!removePhoto ? residentPhotoUrl(profile.photoVersion) : '')} />
+          <label>Profile picture <small>JPEG or PNG, up to 5 MB.</small>
+            <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={event => {
+              const selected = event.target.files?.[0]
+              if (!selected) return
+              if (!['image/jpeg','image/png'].includes(selected.type) || selected.size > 5 * 1024 * 1024) {
+                setError('Choose a JPEG or PNG photo up to 5 MB.')
+                event.target.value = ''
+                return
+              }
+              setPhoto(selected); setPreview(URL.createObjectURL(selected)); setRemovePhoto(false); setError('')
+            }} />
+          </label>
+          {(preview || profile.photoVersion && !removePhoto) && <button className="admin-secondary" type="button" disabled={busy} onClick={() => {
+            setPhoto(undefined); setPreview(''); setRemovePhoto(true); setError('')
+          }}>Remove photo</button>}
+        </div>
         <div className="profile-form-fields">
+          <label>Nickname (optional)<input name="nickname" autoComplete="nickname" defaultValue={profile.nickname} maxLength={40} /></label>
           <label>Full name<input name="fullName" autoComplete="name" defaultValue={profile.fullName} maxLength={100} required /></label>
           <label>Mobile number<input name="mobile" type="tel" autoComplete="tel" defaultValue={profile.mobile} maxLength={25} required /></label>
         </div>
         {error && <p className="profile-form-error" role="alert">{error}</p>}
         <div className="profile-dialog-actions">
-          <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+          <button type="submit" className="admin-primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
         </div>
       </form>
-    </dialog>
+    </ResidentDialog>}
     {changeEmail && <EmailChangeDialog onClose={() => setChangeEmail(false)} onSaved={message => { setNotice(message); setChangeEmail(false) }} />}
     {livePreferences && <ResidentPreferencesDialog onClose={() => setLivePreferences(false)}
       onSaved={() => { setNotice('Your notification preferences were saved.'); setLivePreferences(false) }} />}

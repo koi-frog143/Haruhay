@@ -8,11 +8,21 @@ import { supportStatus } from './supportApi'
 import type { SupportDetail, SupportSummary } from './supportApi'
 import { philippineTime } from '../visitors/visitorApi'
 import { getWorkspaceSession } from '../../app/workspaceSession'
+import ResidentLayout from '../resident/ResidentLayout'
+import { useLiveRecordRefresh } from '../notifications/useLiveInbox'
 
 type View = 'list' | 'compose' | { id: string; initial?: SupportDetail }
 
-export default function LiveResidentSupport({ onClose }: { onClose: () => void }) {
-  const [view, setView] = useState<View>('list')
+export function ResidentSupportPage({ id }: { id: string }) {
+  const [notice, setNotice] = useState('')
+  return <ResidentLayout activeSection="Dashboard" breadcrumb="Support" notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>
+    <div className="resident-content"><h1>Resident support</h1><a href="#/resident/dashboard">Return to your dashboard</a></div>
+    <LiveResidentSupport initialId={id} onClose={() => { window.location.hash = '/resident/dashboard' }} />
+  </ResidentLayout>
+}
+
+export default function LiveResidentSupport({ initialId, onClose }: { initialId?: string; onClose: () => void }) {
+  const [view, setView] = useState<View>(initialId ? { id: initialId } : 'list')
   const [busy, setBusy] = useState(false)
   const [replyDraft, setReplyDraft] = useState(false)
   const title = view === 'list' ? 'My support requests' : view === 'compose' ? 'New support request' : 'Support conversation'
@@ -47,6 +57,7 @@ function ResidentRequests({ onOpen }: { onOpen: (id: string) => void }) {
     })
     return () => { current = false }
   }, [retry])
+  useLiveRecordRefresh('SUPPORT', () => setRetry(value => value + 1))
   function refresh() {
     setError('')
     setRequests(undefined)

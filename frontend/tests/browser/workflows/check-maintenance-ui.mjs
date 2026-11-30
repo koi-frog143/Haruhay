@@ -125,7 +125,7 @@ try {
     await b.viewport(1440); await geometry(); await b.screenshot('1440-owner-queue')
     await b.click('button[aria-label^="Admin notifications"]')
     await text('New maintenance request')
-    await b.click(`dialog .maintenance-notifications a[href="#/admin/maintenance/${ticket.id}"]`)
+    await b.click(`dialog .resident-inbox a[href="#/admin/maintenance/${ticket.id}"]`)
     await text('Assign technician')
     await button('Assign technician')
     await wait('document.querySelector("dialog [name=technicianId]").options.length>2')

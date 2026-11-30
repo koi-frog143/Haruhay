@@ -4,7 +4,7 @@ Visitor requests, approvals, passes, visits, movements, and audit events use sav
 
 ## Run and use locally
 
-Follow the [registration guide](registration.md) for credentials and backend startup. Flyway applies V7 and V8 automatically. The dev profile creates and reuses `.local/visitor-pass.key`.
+Follow the [registration guide](registration.md) for credentials and backend startup. Flyway applies the visitor migrations automatically. The dev profile creates and reuses `.local/visitor-pass.key`.
 
 From `haruhay-backend`:
 
@@ -12,7 +12,7 @@ From `haruhay-backend`:
 .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
 ```
 
-This selects the existing local H2 database, `.local/haruhay-live`. Existing owner credentials are retained. To bootstrap a new empty database, configure `DEV_OWNER_EMAIL`, `DEV_OWNER_PASSWORD` and `DEV_OWNER_NAME` as described in the registration guide. The dev profile uses local-file registration email. The existing `start-gmail.ps1` remains available for deliberately testing real registration emails; visitor passes never send emails automatically.
+This selects the existing local H2 database, `.local/haruhay-live`. To bootstrap a new empty database, configure `DEV_OWNER_EMAIL`, `DEV_OWNER_PASSWORD` and `DEV_OWNER_NAME` as described in the registration guide. Optional guest approval emails use the same delivery setup as registration. The dev profile writes a private `<request-id>.visitor-pass.txt` file to the local mail folder.
 
 From `frontend`, in a second terminal:
 
@@ -23,8 +23,8 @@ npm.cmd run dev
 
 1. Sign in at `http://localhost:5173/#/login` as a resident with an active tenancy.
 2. In **Logbook**, select **Invite a guest**. Enter their name and purpose. Contact is optional. Open **Planning for another day?** to choose a Philippine calendar date. **Invite again** prefills details from a previous visit in a new request.
-3. Staff select the property and open **Needs review**. Select **Approve visit** or **Decline visit**. The resident can read the decline reason.
-4. The resident selects **Share pass** and copies the private guest link. The guest can open or refresh it without signing in. Send the link from the deployed site when the guest uses another device. Localhost only works on the Haruhay development machine.
+3. New invitations can be used immediately by default. Owners can turn on **Require visitor approval** in the chosen property’s logbook. Existing pending requests stay in **Needs review**.
+4. The resident copies the private guest link. If review is required, the same link shows **Waiting for approval** and reveals the QR as soon as staff approve the visit. Residents can optionally enter a guest email when inviting. The owner or an authorized guard can decline with a reason the resident can read. Use the deployed site URL when sharing a link to another device.
 5. On arrival, use **Scan pass** or **Find guest**. Review the guest, host, room and status. Check the presented ID and select **Confirm check-in**. If a camera fails, **Find guest** opens record search. Manual confirmation requires a reason.
 6. At departure, scan again or select **Who’s inside?**, find the open record and select **Confirm checkout**. Staff can check out an open visit after expiry or without the QR.
 7. Use **Export CSV** for the visible records. Consult **History**, **Record correction**, and **Property activity** for evidence.
@@ -59,7 +59,7 @@ Passes use two independent credentials derived with HMAC-SHA256 from a random cr
 
 Set `VISITOR_PASS_KEY` in deployment to a base64-encoded, randomly generated 32-byte secret. Keep it consistent across restarts and instances and back it up securely with the database. For dev, `HARUHAY_VISITOR_PASS_KEY_FILE` overrides the local file path. If the key changes, issued scanner QR codes still verify against their hashes. Reopening existing links requires the original key. Staff or the resident can explicitly replace a pass before entry. V7 credentials retain their original validity and require explicit replacement to get a shareable link.
 
-Without a date, a new invitation allows entry for 24 hours after approval. With a date, entry starts at the later of approval or midnight on the selected Philippine calendar day and ends at the next local midnight. Approval rejects a date already in the past. V8 preserves legacy arrival and departure windows. Actual check-in and checkout use separate server timestamps.
+Without a date, a new invitation allows entry for 24 hours after its pass becomes ready. With a date, entry starts at the later of readiness or midnight on the selected Philippine calendar day and ends at the next local midnight. Approval rejects a date already in the past. V8 preserves legacy arrival and departure windows. Actual check-in and checkout use separate server timestamps.
 
 Replacement invalidates all earlier links and QR copies. Revocation blocks new entry until an authorized replacement. The most recent revoked or expired pass can still identify its open visit for a controlled checkout under the existing audit rules. Staff can also check out through record search. Completed visits cannot be opened for entry again.
 
@@ -67,7 +67,7 @@ All movement/cancellation/credential writes lock the request before the visit. D
 
 Denied validation/movement outcomes are committed as audit events. Invalid scans do not reveal another property's visitor details. Property activity shows the latest 250 audit events. Rate limiting uses the existing bounded, per-process IP limiter: scan and movement requests share protection with authentication/verification (`haruhay.attempt-limit`, default 60 attempts per ten minutes). Do not trust unvalidated forwarded IP headers. A multi-instance deployment needs shared rate limiting at the application gateway or datastore. Session authentication and CSRF remain required.
 
-Server timestamps are stored with timezone, normalized to UTC; every visitor UI/export time is displayed in Asia/Manila. In-memory visitor snapshots are invalidated on account/sample-mode changes and sign-out. Generation/identity checks discard late fetches; property switches clear the list/dialog and invalidate prior requests. Dashboard/access-history helpers consume these saved records rather than live-mode sample entries. Refresh/navigation reloads backend records; there is no polling or push synchronization between different browsers.
+Server timestamps are normalized to UTC and displayed in Asia/Manila. Property switches clear the local list and discard late responses. Signed-in visitor workspaces receive scoped change signals over server-sent events, then re-read backend records. A fallback refresh catches missed signals. Guest pages wait for changes through a private status request and recheck after the wait expires. Visitor notifications and read state are persisted and survive reconnects.
 
 ## API
 
@@ -78,7 +78,11 @@ All endpoints are under `/api/logbook`, authenticated and CSRF-protected for POS
 | GET `/properties` | Owned/assigned properties and current review capability |
 | GET `/hosts?property=UUID` | Active hosts for authorized staff; omit property for own active tenancies |
 | GET `/records?property=UUID` | Staff property records; omit property for own hosted records (owners receive records across their owned properties for dashboard totals) |
-| POST `/requests` | `{tenancyId,fullName,purpose,contact?,plannedDate?}` with optional `YYYY-MM-DD` date. Legacy clients may still send both ISO `arrival` and `departure` instead. |
+| GET / PUT `/properties/{property}/policy` | Owner reads or updates `{requireApproval}` |
+| GET `/updates` | Scoped visitor update stream for signed-in sessions |
+| POST `/requests` | Creates a request and returns its current record. Accepts optional `contact`, `plannedDate`, `guestEmail`, and retry-safe `clientRequestId`. Legacy timestamps remain supported. |
+| GET `/requests/{id}` | View one permitted record |
+| POST `/requests/{id}/share` | Share the private lifecycle link for a pending or approved visit |
 | POST `/requests/{id}/review` | `{action: APPROVE or DECLINE,reason}`; owner/reviewer |
 | POST `/requests/{id}/cancel` | Host or authorized reviewer, before entry |
 | POST `/visits/{id}/pass` | `{replace:false}` opens or issues the current pass. `{replace:true}` replaces it and records an audit event. |
@@ -106,4 +110,6 @@ After `check-visitor-qr-ui`, restart the disposable backend with the same databa
 
 The visitor browser suite uses 390 px and 1440 px layouts. It checks anonymous pass refresh, QR decoding, optional dates, replacement, keyboard focus, ID confirmation, camera denial, and manual checkout after expiry. Scanning with a physical camera requires a camera-enabled device.
 
-The implementation follows the desktop and narrow front desk screens in the [Haruhay redesign](https://www.figma.com/design/BrWLcw8zdtGPEEXgmSzRJ4/?node-id=165-2). The invite form reuses the existing visitor design and dialog components. The guest pass uses the same cards, typography, and colors.
+The implementation follows the desktop and narrow front desk screens in the [Haruhay redesign](https://www.figma.com/design/BrWLcw8zdtGPEEXgmSzRJ4/?node-id=165-2). The [notification mockups](https://canva.link/lveprs0w1r5lhub) show the inbox and guest status transition.
+
+Run `node tests/browser/workflows/check-live-personalization-ui.mjs` with the same disposable setup and `UI_MAIL_DIR` to check profile personalization and updates across separate owner, resident, guard, and guest contexts in one Chrome process. This check creates its own property and resident.

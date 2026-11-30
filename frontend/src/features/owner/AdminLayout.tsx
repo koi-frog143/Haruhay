@@ -4,14 +4,12 @@ import type { ReactNode } from 'react'
 import { AdminIcon } from './AdminUI'
 import ResidentDialog from '../../shared/ResidentDialog'
 import WorkspaceBrand from '../../shared/WorkspaceBrand'
-import MaintenanceNotifications from '../maintenance/MaintenanceNotifications'
-import { maintenanceSnapshot } from '../maintenance/maintenanceApi'
 import { getResidents } from './residentsData'
 import { getAllMaintenanceTickets } from '../maintenance/maintenanceData'
-import { getPropertyBilling } from '../billing/billingData'
-import { getVisitorRequests } from '../visitors/visitorData'
 import { useWorkspaceData } from '../../shared/workspaceStore'
 import { getSettings } from '../settings/settingsData'
+import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../notifications/ResidentInbox'
+import { useLiveInbox } from '../notifications/useLiveInbox'
 
 export type AdminSection = 'Dashboard' | 'Residents' | 'Visitor logbook' | 'Maintenance' | 'Holding station' | 'Billing & payments' | 'Announcements' | 'Settings' | 'Applications' | 'Property & rooms' | 'Support'
 const navigation: { label: AdminSection; title?: string; href: string }[] = [
@@ -42,16 +40,9 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
   const account = useRef<HTMLButtonElement>(null)
   const residents = useWorkspaceData(getResidents)
   const tickets = useWorkspaceData(getAllMaintenanceTickets)
-  const billing = useWorkspaceData(getPropertyBilling)
-  const requests = useWorkspaceData(getVisitorRequests)
   const settings = useWorkspaceData(getSettings)
-  const maintenanceUnread = useWorkspaceData(maintenanceSnapshot).notices.filter(notice => !notice.read_at).length
+  const inbox = useLiveInbox('owner', live?.account.id)
   useEffect(() => { document.title = `${active} | Haruhay administration` }, [active])
-  const attention = [
-    ...tickets.filter(ticket => ticket.priority === 'High' && ticket.status !== 'Resolved').map(ticket => ({ title: ticket.title, detail: (ticket.workflowPriority ?? 'High') + ' priority Â· ' + ticket.location, href: `#/admin/maintenance/${ticket.id}` })),
-    { title: `${billing.pending.length} payments to review`, detail: 'Open the payment review queue', href: '#/admin/payments/approvals' },
-    { title: `${requests.filter(request => request.status === 'Pending review').length} pending visitor requests`, detail: 'Open the visitor logbook to review', href: '#/admin/logbook' },
-  ]
   const entries = [
     ...navigation.map(item => ({ title: item.title ?? item.label, detail: 'Owner workspace', href: item.href })),
     ...residents.map(resident => ({ title: resident.fullName, detail: `${resident.id} Â· Room ${resident.room}`, href: `#/admin/residents/${resident.id}` })),
@@ -101,8 +92,8 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
             <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search Haruhay" aria-label="Search administrator records" />
           </form>
           <button type="button" className="admin-mobile-search" aria-label="Search administrator records" onClick={() => setPanel('search')}><AdminIcon name="imgIconSearch" /></button>
-          <button type="button" className="admin-bell" aria-label={maintenanceUnread ? `Admin notifications (${maintenanceUnread} unread)` : 'Admin notifications'} onClick={() => setPanel('notifications')}>
-            <AdminIcon name="imgIconBell" />{maintenanceUnread > 0 && <AdminIcon name="imgDecorativeCircle" className="admin-notification-dot" />}
+          <button type="button" className="admin-bell" aria-label={inbox.unread ? `Admin notifications (${inbox.unread} unread)` : 'Admin notifications'} onClick={() => { setPanel('notifications'); void inbox.refresh() }}>
+            <AdminIcon name="imgIconBell" /><UnreadBadge count={inbox.unread} />
           </button>
           <span className="workspace-property">{(live?.properties.length ?? 0) > 1 ? 'All properties' : settings.property.name}</span>
           <div className="admin-account-anchor">
@@ -116,7 +107,9 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
       </header>
       <div className="admin-content" id="admin-main" tabIndex={-1}>{liveError && <p role="alert">{liveError}</p>}{children}</div>
       {notice && <div className="admin-toast ux-toast" role="status" aria-live="polite">{notice}<button aria-label="Dismiss message" onClick={onDismissNotice}>Ã—</button></div>}
-      {panel && <ResidentDialog title={panel === 'search' ? 'Search Haruhay' : panel === 'notifications' ? 'Admin notifications' : 'Property support'} onClose={() => setPanel(null)}><div className="dialog-body">{panel === 'search' ? <><label>Search pages, residents and tickets<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><p role="status">{query.trim() ? `${results.length} results` : 'Enter a search term.'}</p><ul className="dialog-list">{results.map((item, index) => <li key={index}><a href={item.href} onClick={() => setPanel(null)}>{item.title}</a><small>{item.detail}</small></li>)}</ul></> : panel === 'notifications' ? <><MaintenanceNotifications role="owner" onNavigate={() => setPanel(null)} /><ul className="dialog-list">{attention.map(item => <li key={item.href}><a href={item.href} onClick={() => setPanel(null)}>{item.title}</a><small>{item.detail}</small></li>)}</ul></> : <><p>{settings.property.name}</p><p>{settings.property.contact}</p><p>Contact your property team directly for help.</p><a href="#/admin/settings" onClick={() => setPanel(null)}>Manage property contact details</a></>}</div></ResidentDialog>}
+      <NotificationPrompt inbox={inbox} role="owner" onOpen={() => setPanel('notifications')} />
+      {panel === 'notifications' && <ResidentInbox inbox={inbox} role="owner" onClose={() => setPanel(null)} />}
+      {panel && panel !== 'notifications' && <ResidentDialog title={panel === 'search' ? 'Search Haruhay' : 'Property support'} onClose={() => setPanel(null)}><div className="dialog-body">{panel === 'search' ? <><label>Search pages, residents and tickets<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><p role="status">{query.trim() ? `${results.length} results` : 'Enter a search term.'}</p><ul className="dialog-list">{results.map((item, index) => <li key={index}><a href={item.href} onClick={() => setPanel(null)}>{item.title}</a><small>{item.detail}</small></li>)}</ul></> : <><p>{settings.property.name}</p><p>{settings.property.contact}</p><p>Contact your property team directly for help.</p><a href="#/admin/settings" onClick={() => setPanel(null)}>Manage property contact details</a></>}</div></ResidentDialog>}
     </section>
   </main>
 }

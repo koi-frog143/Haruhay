@@ -61,7 +61,10 @@ public class RegistrationService {
             UUID.randomUUID(),entity,event,actor,now(),reason);
     }
     public Map<String,Object> account(String email) {
-        var account=one("SELECT id,email,full_name,contact,role,email_verified FROM accounts WHERE email=?",email);
+        var account=one("""
+            SELECT a.id,a.email,a.full_name,a.contact,a.role,a.email_verified,a.nickname,p.version AS photo_version
+            FROM accounts a LEFT JOIN resident_profile_photos p ON p.account_id=a.id WHERE a.email=?
+            """,email);
         if (!account.get("role").equals("OWNER") && db.queryForObject("SELECT count(*) FROM property_guard_assignments WHERE account_id=?",Integer.class,account.get("id"))>0) account.put("role","GUARD");
         if ("APPLICANT".equals(account.get("role")) && db.queryForObject("SELECT count(*) FROM maintenance_staff WHERE account_id=?",Integer.class,account.get("id"))>0) account.put("role","TECHNICIAN");
         return account;

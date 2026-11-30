@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-export async function browserChecks(folder = 'admin') {
+export async function browserChecks(folder = 'admin', existingTarget) {
   const origin = process.env.UI_ORIGIN || 'http://127.0.0.1:5173'
   const debug = process.env.UI_DEBUG || 'http://127.0.0.1:9227'
   const output = path.resolve('.ui-verification', folder)
   const downloads = path.join(output, 'downloads', String(Date.now()))
   await mkdir(downloads, { recursive: true })
-  const target = await (await fetch(`${debug}/json/new?about:blank`, { method: 'PUT' })).json()
+  const target = existingTarget ?? await (await fetch(`${debug}/json/new?about:blank`, { method: 'PUT' })).json()
   const ws = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
   let nextId = 0

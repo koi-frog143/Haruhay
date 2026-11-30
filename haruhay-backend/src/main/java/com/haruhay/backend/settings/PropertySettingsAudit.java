@@ -17,6 +17,7 @@ public class PropertySettingsAudit {
         RETENTION("Retention policy updated"),
         GUARD_CREATED("Guard account created"),
         GUARD_UPDATED("Guard access updated"),
+        VISITOR_POLICY("Visitor approval updated"),
         TECHNICIAN_CREATED("Technician account created"),
         TECHNICIAN_UPDATED("Technician access updated");
 

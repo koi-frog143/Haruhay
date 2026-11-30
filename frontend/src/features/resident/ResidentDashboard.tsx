@@ -32,7 +32,7 @@ export default function ResidentDashboard() {
   const due = bill.posted && bill.balance > 0
   const showPickup = !due && pickupCount > 0
   const roomNumber = resident.room.replace(/^room\s+/i, '') || resident.room
-  const firstName = resident.fullName.trim().split(/\s+/u)[0]
+  const firstName = live?.account.nickname || resident.fullName.trim().split(/\s+/u)[0]
   useEffect(() => { document.title = 'Resident dashboard | Haruhay' }, [])
 
   return <ResidentLayout activeSection="Dashboard" breadcrumb="Dashboard" notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>

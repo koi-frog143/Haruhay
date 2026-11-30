@@ -19,8 +19,9 @@ import LiveLogbook from '../features/visitors/LiveLogbook'
 import LiveMaintenance from '../features/maintenance/LiveMaintenance'
 
 import GuestVisitorPass from '../features/visitors/GuestVisitorPass'
+import { ResidentSupportPage } from '../features/support/LiveResidentSupport'
 
-type Route = 'guard' | 'account' | 'admin' | 'home' | 'resident-dashboard' | 'resident-logbook' | 'resident-register-visitor' | 'resident-access-history' | 'resident-community' | 'resident-maintenance' | 'resident-maintenance-new' | 'resident-maintenance-detail' | 'resident-payments' | 'resident-payment-history' | 'resident-profile' | 'resident-holding' | 'desk-holding'
+type Route = 'guard' | 'account' | 'admin' | 'home' | 'resident-dashboard' | 'resident-logbook' | 'resident-register-visitor' | 'resident-access-history' | 'resident-community' | 'resident-maintenance' | 'resident-maintenance-new' | 'resident-maintenance-detail' | 'resident-payments' | 'resident-payment-history' | 'resident-profile' | 'resident-holding' | 'desk-holding' | 'resident-support'
 const retiredAuthRoutes = new Map([
   ['#/preview/login', '#/login'],
   ['#/preview/register', '#/register'],
@@ -28,7 +29,8 @@ const retiredAuthRoutes = new Map([
 ])
 function currentScreen(): Route {
   const route = window.location.hash.replace('#', '')
-  if (route === '/guard/logbook') return 'guard'
+  const path = route.split('?')[0]
+  if (path === '/guard/logbook') return 'guard'
   if (['/login', '/register'].includes(route.split('?')[0])) return 'account'
   if (route === '/account' || route.startsWith('/account/')) return 'account'
   if (route === '/admin' || route.startsWith('/admin/')) return 'admin'
@@ -39,17 +41,19 @@ function currentScreen(): Route {
   if (route === '/resident/logbook/access-history') return 'resident-access-history'
   if (route === '/resident/community' || route.startsWith('/resident/community/')) return 'resident-community'
   if (route === '/resident/dashboard') return 'resident-dashboard'
-  if (route === '/resident/logbook') return 'resident-logbook'
+  if (path === '/resident/logbook') return 'resident-logbook'
+  if (route.startsWith('/resident/support/')) return 'resident-support'
   if (route === '/resident/maintenance') return 'resident-maintenance'
   if (route === '/resident/maintenance/new') return 'resident-maintenance-new'
   if (route.startsWith('/resident/maintenance/')) return 'resident-maintenance-detail'
-  if (route === '/resident/payments/history') return 'resident-payment-history'
+  if (path === '/resident/payments/history') return 'resident-payment-history'
   if (route === '/resident/payments') return 'resident-payments'
   return 'home'
 }
 export default function App() {
   const [routeHash, setRouteHash] = useState(() => window.location.hash)
   const screen = currentScreen()
+  const query = new URLSearchParams(routeHash.split('?')[1])
   const redirect = retiredAuthRoutes.get(routeHash)
   useEffect(() => {
     const onHashChange = () => setRouteHash(window.location.hash)
@@ -76,7 +80,7 @@ export default function App() {
   if (routeHash === '#/visitor-pass' || routeHash.startsWith('#/visitor-pass/')) {
     return <GuestVisitorPass key={routeHash} shareToken={routeHash.slice('#/visitor-pass/'.length)} />
   }
-  if (screen === 'guard') return guard(<LiveLogbook staff />, 'guard')
+  if (screen === 'guard') return guard(<LiveLogbook staff requestId={query.get('visit') ?? ''} />, 'guard')
   if (screen === 'admin') return guard(<AdminApp key={routeHash} />, 'admin')
   if (routeHash === '#/forgot-password') return <PasswordRecovery key={routeHash} />
   if (routeHash.split('?')[0] === '#/reset-password') return <PasswordRecovery key={routeHash}
@@ -89,7 +93,8 @@ export default function App() {
   if (screen === 'desk-holding') return guard(<HoldingStation key='desk' admin />, 'admin')
   if (screen === 'resident-profile') return guard(<ResidentProfile />, 'resident')
   if (screen === 'resident-dashboard') return guard(<ResidentDashboard />, 'resident')
-  if (screen === 'resident-logbook') return guard(<LiveLogbook />, 'resident')
+  if (screen === 'resident-logbook') return guard(<LiveLogbook requestId={query.get('visit') ?? ''} />, 'resident')
+  if (screen === 'resident-support') return guard(<ResidentSupportPage id={idAfter('#/resident/support/')} />, 'resident')
   if (screen === 'resident-register-visitor') return guard(<LiveLogbook register />, 'resident')
   if (screen === 'resident-access-history') return guard(<AccessHistory />, 'resident')
   if (screen === 'resident-community') return guard(<CommunityBoard announcementId={routeHash.startsWith('#/resident/community/') ? idAfter('#/resident/community/') : undefined} />, 'resident')
@@ -97,6 +102,6 @@ export default function App() {
   if (screen === 'resident-maintenance-new') return guard(<LiveMaintenance role="resident" report />, 'resident')
   if (screen === 'resident-maintenance-detail') return guard(<LiveMaintenance role="resident" id={idAfter('#/resident/maintenance/')} />, 'resident')
   if (screen === 'resident-payments') return guard(<BillingPayments />, 'resident-billing')
-  if (screen === 'resident-payment-history') return guard(<LivePaymentHistory />, 'resident-billing')
+  if (screen === 'resident-payment-history') return guard(<LivePaymentHistory paymentId={query.get('payment') ?? ''} />, 'resident-billing')
   return <LandingPage />
 }

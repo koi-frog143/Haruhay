@@ -27,6 +27,7 @@ class VisitorTests {
         for(String table:List.of("visitor_movements","visitor_audit","visitor_qr_credentials","visitor_visits","visitor_requests","visitor_profiles","property_guard_assignments","holding_item_transactions","holding_inquiries","holding_items","registration_audit","monthly_bills","application_offers","room_charges","tenancy_activation_codes","email_verifications","tenancies","registration_applications","invitations","reservations","rooms","properties","accounts"))db.update("DELETE FROM "+table);
         owner=account(ownerEmail,"OWNER");resident=account(residentEmail,"APPLICANT");other=account(otherEmail,"APPLICANT");property=UUID.randomUUID();otherProperty=UUID.randomUUID();
         db.update("INSERT INTO properties(id,owner_id,name) VALUES(?,?,?)",property,owner,"Visitor Test House");db.update("INSERT INTO properties(id,owner_id,name) VALUES(?,?,?)",otherProperty,other,"Other House");
+        service.policy(ownerEmail,property,new VisitorService.Policy(true));
         UUID room=UUID.randomUUID(),reservation=UUID.randomUUID(),invitation=UUID.randomUUID(),application=UUID.randomUUID();tenancy=UUID.randomUUID();var now=OffsetDateTime.now(ZoneOffset.UTC);
         db.update("INSERT INTO rooms(id,property_id,label,capacity) VALUES(?,?,?,2)",room,property,"Room 1");
         db.update("INSERT INTO reservations(id,room_id,status,created_by,created_at) VALUES(?,?,'CONVERTED',?,?)",reservation,room,owner,now);
@@ -39,6 +40,53 @@ class VisitorTests {
     UUID pending(){return service.request(residentEmail,details());}
     UUID approved(){return service.review(ownerEmail,pending(),new VisitorService.Review("APPROVE",null));}
     VisitorService.Movement movement(String action,String token){return new VisitorService.Movement(action,token==null?"MANUAL":"QR",token,true,"School ID","1234",token==null?"Presented ID verified with approved visit":null);}
+    @Test void immediateAndApprovalPoliciesPreservePendingLinks() throws Exception {
+        var input=new VisitorService.Request(tenancy,"Guest",null,"Family",null,null,null,"guest@example.test");
+        UUID pending=service.request(residentEmail,input);
+        String shared=service.shareStatus(residentEmail,pending).shareToken();
+        var pendingPass=service.guestPass(new VisitorService.Scan(shared));
+        assertThat(pendingPass.status()).isEqualTo("PENDING");
+        assertThat(pendingPass.token()).isNull();
+        assertThatThrownBy(()->service.shareStatus(otherEmail,pending)).isInstanceOf(FlowException.class);
+        service.policy(ownerEmail,property,new VisitorService.Policy(false));
+        UUID immediate=service.request(residentEmail,input);
+        assertThat(service.record(residentEmail,immediate)).containsEntry("display_status","EXPECTED");
+        assertThat(service.record(residentEmail,pending)).containsEntry("display_status","PENDING");
+        var waiting=mvc.perform(post("/api/public/visitor-pass/updates?status=PENDING").with(csrf())
+                .contentType("application/json").content("{\"token\":\""+shared+"\"}"))
+            .andExpect(request().asyncStarted()).andReturn();
+        UUID visit=service.review(ownerEmail,pending,new VisitorService.Review("APPROVE",null));
+        assertThat(service.review(ownerEmail,pending,new VisitorService.Review("APPROVE",null))).isEqualTo(visit);
+        mvc.perform(asyncDispatch(waiting)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("EXPECTED"));
+        mvc.perform(get("/api/resident/notifications").with(user(residentEmail)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].targetId").value(pending.toString()));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM visitor_updates WHERE request_id=? AND status='EXPECTED'",Integer.class,pending)).isEqualTo(1);
+        service.revokePass(ownerEmail,visit,new VisitorService.Review("REVOKE","Visit rescheduled"));
+        assertThat(service.guestPass(new VisitorService.Scan(shared)).status()).isEqualTo("REVOKED");
+        assertThat(service.guestPass(new VisitorService.Scan(shared)).token()).isNull();
+        service.issue(residentEmail,visit,new VisitorService.Pass(true));
+        assertThatThrownBy(()->service.guestPass(new VisitorService.Scan(shared))).isInstanceOf(FlowException.class);
+    }
+    @Test void profilePhotoIsPrivateAndNicknameCanBeCleared() throws Exception {
+        var png=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",png);
+        var fields=new org.springframework.mock.web.MockMultipartFile("profile","profile.json","application/json",
+            "{\"fullName\":\"Account Name\",\"mobile\":\"09171234567\",\"nickname\":\"Home Name\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var photo=new org.springframework.mock.web.MockMultipartFile("photo","avatar.png","image/png",png.toByteArray());
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT,"/api/resident/profile").file(fields).file(photo)
+                .with(user(residentEmail)).with(csrf()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("Home Name"))
+            .andExpect(jsonPath("$.full_name").value("Account Name"));
+        mvc.perform(get("/api/resident/profile/photo").with(user(residentEmail))).andExpect(status().isOk())
+            .andExpect(content().bytes(png.toByteArray())).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get("/api/resident/profile/photo").with(user(otherEmail))).andExpect(status().isForbidden());
+        var cleared=new org.springframework.mock.web.MockMultipartFile("profile","profile.json","application/json",
+            "{\"fullName\":\"Account Name\",\"mobile\":\"09171234567\",\"nickname\":\"\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT,"/api/resident/profile").file(cleared).param("removePhoto","true")
+                .with(user(residentEmail)).with(csrf()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").isEmpty());
+        mvc.perform(get("/api/resident/profile/photo").with(user(residentEmail))).andExpect(status().isNotFound());
+    }
     @Test void lifecycleAndNoEntryFromScan(){
         UUID request=pending();assertThat(service.list(residentEmail,null)).hasSize(1);assertThat(db.queryForObject("SELECT count(*) FROM visitor_visits",Integer.class)).isZero();
         UUID visit=service.review(ownerEmail,request,new VisitorService.Review("APPROVE",null));var pass=service.issue(residentEmail,visit,new VisitorService.Pass(false));

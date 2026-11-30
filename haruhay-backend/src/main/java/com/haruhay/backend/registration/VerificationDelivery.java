@@ -44,6 +44,11 @@ public class VerificationDelivery {
         return send(account,email,"Welcome to Haruhay - application approved",text,".approval.txt");
     }
     public String deliverUpdate(UUID account,String email,String subject,String text) { return send(account,email,subject,text,".update.txt"); }
+    public String deliverVisitorApproval(UUID request,String email,String token) {
+        String link=frontend.replaceAll("/+$","")+"/#/visitor-pass/"+token;
+        return send(request,email,"Your Haruhay visitor pass is ready",
+            "Your visit is ready. Open your private pass and bring your ID to the front desk.\n"+link,".visitor-pass.txt");
+    }
     private String send(UUID account,String email,String subject,String text,String suffix) {
         try {
             if (isLocalDelivery()) {
