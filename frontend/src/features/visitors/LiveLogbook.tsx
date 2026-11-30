@@ -105,7 +105,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
   }
   return <Frame staff={staff} guard={guard} notice={notice} setNotice={setNotice}><div className={'visitor-live'+(!staff?' resident-content':'')}>
     <header className="visitor-heading resident-page-heading">
-      <div><h1>{staff?'Visitor logbook':'Your logbook'}</h1><p>{staff?'Review visits and confirm arrivals and departures for the selected property.':'Invite a guest and share their private visitor link.'}</p></div>
+      <div>{staff && <p className="visitor-workspace-label">{properties.find(record => record.id === property)?.name || 'Property'} · {guard ? 'Front desk' : 'Owner workspace'}</p>}<h1>{staff?'Visitor logbook':'Your logbook'}</h1><p>{staff?'Verify passes, find guests, and see who’s inside.':'Invite a guest and share their private visitor link.'}</p></div>
       {!staff&&<div className="visitor-actions">
         <a className="admin-secondary" href="#/resident/logbook/access-history">Access history</a>
         <button className="admin-primary" onClick={()=>setDialog('request')}>Invite a guest</button>
@@ -115,7 +115,9 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
       <div className="visitor-actions visitor-desk-actions">
         <button className="admin-primary" disabled={!property||busy} onClick={()=>setDialog('scan')}>Scan pass</button>
         <button className="admin-secondary" disabled={!property||busy} onClick={findGuest}>Find guest</button>
-        <button className="admin-secondary" disabled={!property||busy} onClick={()=>focusQueue('CHECKED_IN')}>Who’s inside?</button>
+        <button className="ux-quiet" disabled={!property||busy} onClick={()=>focusQueue('CHECKED_IN')}>Who’s inside?</button>
+      </div>
+      <div className="visitor-actions visitor-desk-tools">
         {canReview&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('walkin')}>Register walk-in</button>}
         <button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('resident-movement')}>Record resident entry or exit</button>
       </div>
@@ -191,7 +193,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
     {error&&<p className="ux-status" data-tone="error" role="alert">{error}</p>}
     {declining?<form className="visitor-form" onSubmit={e=>{e.preventDefault();void review(selected,'DECLINE',new FormData(e.currentTarget).get('reason'))}}>
       <label>Reason for declining<textarea ref={declineReason} name="reason" required maxLength={1000} placeholder="The resident will see this reason."/></label>
-      <div className="visitor-actions"><button className="admin-primary" disabled={busy}>Decline visit</button><button className="admin-secondary" type="button" disabled={busy} onClick={()=>{setDeclining(false);setError('')}}>Back to review</button></div>
+      <div className="visitor-actions"><button className="ux-danger" disabled={busy} aria-busy={busy}>Decline visit</button><button className="admin-secondary" type="button" disabled={busy} onClick={()=>{setDeclining(false);setError('')}}>Back to review</button></div>
     </form>:<div className="visitor-actions"><button className="admin-primary" disabled={busy} onClick={()=>void review(selected,'APPROVE')}>Approve visit</button><button className="admin-secondary" disabled={busy} onClick={()=>{setDeclining(true);setError('')}}>Decline visit</button></div>}
   </ResidentDialog>}
   {dialog==='pass'&&selected&&<ResidentDialog busy={busy} title="Share pass" onClose={close} footerNote="">

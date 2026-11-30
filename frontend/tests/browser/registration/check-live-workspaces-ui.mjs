@@ -19,9 +19,9 @@ try {
   })
   const apps=await evaluate('(async()=>await(await fetch("/api/owner/admissions")).json())()')
   const resident=apps.find(a=>a.status==='APPROVED' && a.email.startsWith('resident-'));assert.ok(resident)
-  for(const width of [1440,390]) {
+  for(const width of [1440,768,390]) {
     await viewport(width)
-    for(const page of ['dashboard','residents','logbook','maintenance','holding-station','billing','payments/approvals','announcements','settings','applications','property'])await check(width+'px full admin/'+page,async()=>{
+    for(const page of ['dashboard','residents','logbook','maintenance','holding-station','billing','payments/approvals','announcements','support','settings','applications','property'])await check(width+'px full admin/'+page,async()=>{
       await navigate('/admin/'+page);await wait('Boolean(document.querySelector(".admin-content h1"))')
       assert.equal(await evaluate('/Andrea Santos|Joy D\\.|Luis Villanueva|Marco Reyes|SAMPLE-GC/.test(document.body.innerText)'),false)
       assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false)
@@ -33,7 +33,7 @@ try {
     assert.equal(await evaluate('location.hash'),'#/resident/dashboard')
     await b.contains('Browser');await b.contains('Shared room')
   })
-  for(const width of [1440,390]) {
+  for(const width of [1440,768,390]) {
     await viewport(width)
     for(const page of ['dashboard','logbook','logbook/register','logbook/access-history','maintenance','maintenance/new','holding-station','payments','payments/history','community','profile'])await check(width+'px full resident/'+page,async()=>{
       await navigate('/resident/'+page);await wait('Boolean(document.querySelector(".resident-content h1,.resident-page-heading h1,.hs-content h1"))')
@@ -58,5 +58,5 @@ try {
     await wait('location.hash === "#/login"')
     assert.equal(await evaluate('Boolean(document.querySelector(".resident-workspace"))'),false)
   })
-  await b.finish({widths:[1440,390],database:'Disposable; no real email delivery'})
+  await b.finish({widths:[1440,768,390],database:'Disposable; no real email delivery'})
 }catch(error){await screenshot('failure');throw error}finally{await b.close()}

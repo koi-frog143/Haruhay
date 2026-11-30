@@ -12,6 +12,7 @@ import CommunityBoard from '../features/announcements/CommunityBoard'
 import AdminApp from '../features/owner/AdminApp'
 import RegistrationFlow from '../features/auth/RegistrationFlow'
 import PasswordRecovery from '../features/auth/PasswordRecovery'
+import PublicRoomPages from '../features/rooms/PublicRoomPages'
 import WorkspaceGate from './WorkspaceGate'
 import type { WorkspaceKind } from './WorkspaceGate'
 import { VerifySignInEmail } from '../features/resident/ResidentTenancy'
@@ -86,6 +87,8 @@ export default function App() {
   if (routeHash.split('?')[0] === '#/reset-password') return <PasswordRecovery key={routeHash}
     token={new URLSearchParams(routeHash.split('?')[1]).get('token') ?? ''} />
   if (routeHash.split('?')[0] === '#/account/verify-email-change') return <VerifySignInEmail key={routeHash} />
+  if (['#/register', '#/account/register'].includes(routeHash.split('?')[0]) && query.get('browse') === '1'
+    && (query.get('apply') !== '1' || !query.get('room'))) return <PublicRoomPages key={routeHash} query={query} />
   if (screen === 'account') return ['#/account/status', '#/account/property', '#/account/activate'].includes(routeHash.split('?')[0])
     ? guard(<RegistrationFlow workspace key={routeHash} />, 'account')
     : <RegistrationFlow key={routeHash} />

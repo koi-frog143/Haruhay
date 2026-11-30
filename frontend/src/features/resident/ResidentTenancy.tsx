@@ -56,7 +56,7 @@ export function OwnerTenancyActions({ admission, onSaved }: { admission: Admissi
     <h2>Tenancy management</h2>
     {active ? <div className="admin-actions">
       <button type="button" className="admin-secondary" onClick={() => setModal('propose')}>{pending ? 'Propose different terms' : 'Propose room transfer'}</button>
-      <button type="button" className="admin-secondary tenancy-destructive" onClick={() => setModal('move-out')}>End tenancy</button>
+      <button type="button" className="ux-danger" onClick={() => setModal('move-out')}>End tenancy</button>
     </div> : <p>Tenancy ended{admission.tenancy_ended_at ? ' on ' + shortDate.format(new Date(admission.tenancy_ended_at)) : ''}. Past bills and service records remain available to authorized staff.</p>}
     {active && <button type="button" className="admin-link-button" onClick={() => setReload(previous => previous + 1)}>Refresh transfers</button>}
     {!transfers && !error && <p role="status">Loading transfers…</p>}
@@ -113,7 +113,7 @@ function MoveOutDialog({ path, onClose, onSaved }: { path: string; onClose: () =
       <p>Ending this stay releases the room slot and closes guest entry. Staff can still check guests out and handle packages and repairs. The resident can pay existing bills and open their receipts.</p>
       <label>Reason for ending tenancy<textarea name="reason" required maxLength={1000} rows={3} /></label>
       <label className="room-check"><input type="checkbox" name="confirmed" required />I confirm this tenancy should end immediately.</label>
-      <button className="dialog-primary tenancy-destructive-primary" disabled={busy}>{busy ? 'Ending tenancy…' : 'Confirm end tenancy'}</button>
+      <button className="ux-danger" disabled={busy} aria-busy={busy}>{busy ? 'Ending tenancy…' : 'Confirm end tenancy'}</button>
     </form>}
   </ResidentDialog>
 }

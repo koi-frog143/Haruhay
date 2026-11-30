@@ -39,8 +39,8 @@ try {
   const account=await b.evaluate('(async()=>await(await fetch("/api/account")).json())()')
   const app=(await b.evaluate('(async()=>await(await fetch("/api/account/admissions")).json())()'))[0]
   await b.check('Unverified applicant has one navigation destination and honest progress',async()=>{
-    assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".resident-nav a")].map(a=>a.hash)'),['#/account/status'])
-    assert.equal(await b.evaluate('document.querySelectorAll(".application-steps .is-complete").length'),1)
+    assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".applicant-workspace nav a")].map(a=>a.hash)'),['#/account/status'])
+    assert.equal(await b.evaluate('document.querySelectorAll(".applicant-timeline [data-tone=mint]").length'),1)
     await text('Check your inbox');await text('Verification needed')
     for(const width of [1440,390]){await b.viewport(width);await geometry();await b.screenshot(width+'-verify-email')}
   })
@@ -48,9 +48,9 @@ try {
   await browserPost('/public/email/verify',{token:mail.match(/token=([A-Za-z0-9_-]+)/)[1]})
   await b.navigate('/account/status');await text('Pending owner approval')
   await b.check('Verified pending status matches the brand at desktop and narrow widths',async()=>{
-    assert.equal(await b.evaluate('document.querySelectorAll(".application-steps .is-complete").length'),2)
+    assert.equal(await b.evaluate('document.querySelectorAll(".applicant-timeline [data-tone=mint]").length'),2)
     for(const width of [1440,390]){await b.viewport(width);await geometry();await b.screenshot(width+'-pending')}
-    await b.click('.resident-account');assert.equal(await b.evaluate('document.querySelectorAll(".resident-account-menu a").length'),1);await b.escape()
+    assert.equal(await b.evaluate('document.querySelector(".applicant-workspace nav button").textContent'), 'Sign out')
   })
   await ownerPost('/owner/admissions/'+app.id+'/corrections',{reason:'Please confirm your contact number.'})
   await b.evaluate('window.dispatchEvent(new Event("focus"))');await text('Corrections requested')
@@ -63,7 +63,7 @@ try {
   })
   await ownerPost('/owner/rooms/'+newRoom.id+'/details',{...listing,version:2,monthlyRent:2800})
   await ownerPost('/owner/admissions/'+app.id+'/offer',{roomId:newRoom.id,roomVersion:3,quote:null,reason:'Updated monthly rent: 2800 PHP.'})
-  await b.evaluate('window.dispatchEvent(new Event("focus"))');await text('Revised room offer: please review')
+  await b.evaluate('window.dispatchEvent(new Event("focus"))');await text('Review the revised room offer')
   await b.check('Revised offer exposes saved costs and needs explicit acceptance',async()=>{await b.click('.room-agreement > details > summary');await b.screenshot('390-revised-offer');await b.click('.room-offer-actions input');await b.submit('.room-offer-actions');await wait('!document.querySelector(".room-offer-actions")');assert.equal(await b.evaluate('(async()=>(await fetch("/api/resident/tenancies")).status)()'),403)})
   const room={id:newRoom.id}
   await ownerPost('/owner/admissions/'+app.id+'/approve',{roomId:room.id,reason:'Status transition browser check.'})

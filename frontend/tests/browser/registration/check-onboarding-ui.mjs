@@ -30,27 +30,28 @@ async function api(endpoint, body) {
     return {status:r.status,data:r.status===204?null:await r.json()}})()`)
 }
 async function login(address, secret) {
-  await navigate('/login'); await text('Welcome back'); await fill('input[name=email]', address); await fill('input[name=password]', secret); await submit('form[aria-label="Sign in to your account"]')
+  await navigate('/login'); await text('Sign in to Haruhay'); await fill('input[name=email]', address); await fill('input[name=password]', secret); await submit('form[aria-label="Sign in to your account"]')
   await until('Boolean(document.querySelector(".admin-heading,.resident-page-heading"))', 'signed-in account')
   await navigate(address === owner ? '/admin/applications' : '/account/status'); const approved = address !== owner && (await api('/account/admissions')).data.some(a => a.status === 'APPROVED'); await text(address === owner ? 'Resident applications' : approved ? 'Welcome home' : 'Your account')
 }
-async function logout() { assert.equal((await api('/auth/logout', {})).status, 204); await navigate('/login'); await text('Welcome back') }
+async function logout() { assert.equal((await api('/auth/logout', {})).status, 204); await navigate('/login'); await text('Sign in to Haruhay') }
 async function signup(address) {
   const browse = address === email
   await navigate(browse ? '/register?browse=1' : '/register')
   await text(browse ? 'Rooms you can apply for' : 'Create your account')
-  await until('document.querySelector("select[name=propertyId]")?.options.length>1', 'property available')
-  const propertyId = await evaluate('document.querySelector("select[name=propertyId]").options[1].value')
-  await fill('select[name=propertyId]', propertyId)
   if (browse) {
-    assert.equal(await evaluate('document.querySelector(".editorial-account-fields").hidden'), true)
-    await button('See room details')
+    await until('Boolean(document.querySelector(".public-room-listing-actions a"))', 'room available')
+    assert.equal(await evaluate('Boolean(document.querySelector("input[name=password]"))'), false)
+    await b.click('.public-room-listing-actions a')
     await text('Rent and move-in costs')
-    await text('Known move-in subtotal')
-    await button('Apply for this room')
-    await text('Create your account')
+    await text('move-in')
+    await b.click('.public-room-cost .admin-primary')
+    await text('Apply for Shared room')
     await until('document.activeElement.id === "live-auth-title"', 'focus on application heading')
   } else {
+    await until('document.querySelector("select[name=propertyId]")?.options.length>1', 'property available')
+    const propertyId = await evaluate('document.querySelector("select[name=propertyId]").options[1].value')
+    await fill('select[name=propertyId]', propertyId)
     await until('Boolean(document.querySelector(".room-card .admin-primary"))','room cards')
     await b.click('.room-card .admin-primary')
   }
@@ -72,7 +73,7 @@ let propertyId, roomId, applicantId, appId
 try {
   await viewport(1440); await navigate('/login'); await api('/auth/logout', {}); await b.reload()
   await check('Canonical login uses Figma branding and real sign-in', async () => {
-    await text('Welcome back'); assert.equal(await evaluate('Boolean(document.querySelector(".editorial-account-header .workspace-brand"))'), true)
+    await text('Sign in to Haruhay'); assert.equal(await evaluate('Boolean(document.querySelector(".editorial-account-header .workspace-brand"))'), true)
     const assets = await evaluate('[...document.images].map(i=>({src:i.getAttribute("src"),loaded:i.complete&&i.naturalWidth>0,w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height}))')
     assert.ok(assets.every(a => a.loaded)); assert.equal(assets.find(a => a.src.includes('FallbackMark')).w, 32)
     assert.equal(assets.find(a => a.src.includes('FallbackWordmark')).w, 96)
@@ -108,14 +109,12 @@ try {
     assert.equal((await api('/resident/tenancies')).status, 403); assert.equal((await api('/owner/admissions')).status, 403)
   })
   await check('Pending applicants see only application status and cannot open resident services', async () => {
-    assert.deepEqual(await evaluate('[...document.querySelectorAll(".resident-nav a")].map(a=>a.getAttribute("href"))'), ['#/account/status'])
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".applicant-workspace nav a")].map(a=>a.hash)'), ['#/account/status'])
     assert.equal(await evaluate('Boolean(document.querySelector(".resident-search,.resident-icon-button"))'), false)
-    await b.click('.resident-account')
-    assert.equal(await evaluate('[...document.querySelectorAll(".resident-account-menu a")].some(a=>a.hash==="#/resident/profile")'), false)
-    await escape()
     for (const route of ['dashboard','payments','profile','maintenance']) { await navigate('/resident/'+route); await text('Your account'); assert.equal(await evaluate('location.hash'),'#/account/status') }
     await viewport(390); await screenshot('390-awaiting-email'); assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false)
-    await b.click('button[aria-label="Open resident navigation"]'); await tab(); assert.equal(await evaluate('Boolean(document.activeElement.closest(".resident-sidebar"))'),true); await escape()
+    await evaluate('document.querySelector(".applicant-workspace nav a").focus()'); await tab()
+    assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Sign out')
     await viewport(1440)
   })
   await check('Email verification advances to owner review and survives refresh', async () => {
@@ -180,19 +179,19 @@ try {
   await check('Old preview bookmarks open real sign-in and stale sample state cannot open protected pages', async () => {
     await logout()
     await navigate('/preview/login')
-    await text('Welcome back')
+    await text('Sign in to Haruhay')
     assert.equal(await evaluate('location.hash'), '#/login')
     assert.equal(await evaluate('Boolean(document.querySelector(".admin-preview, a[href*=preview]"))'), false)
     await evaluate('sessionStorage.setItem("haruhay-ui-mode", "sample")')
     for (const route of ['/admin/dashboard', '/resident/dashboard', '/front-desk/holding-station']) {
       await navigate(route)
-      await text('Welcome back')
+      await text('Sign in to Haruhay')
       assert.equal(await evaluate('location.hash'), '#/login')
     }
     await evaluate('sessionStorage.removeItem("haruhay-ui-mode")')
   })
   for (const width of [1440, 390]) await check(width + 'px canonical auth: local assets and no overflow', async () => {
-    await logout(); await viewport(width); await navigate('/login'); await text('Welcome back'); await screenshot(width + '-login-final')
+    await logout(); await viewport(width); await navigate('/login'); await text('Sign in to Haruhay'); await screenshot(width + '-login-final')
     await navigate('/register'); await text('Create your account'); await screenshot(width + '-signup-final')
     assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'), false)
     assert.equal(await evaluate('[...document.images].every(i=>i.complete&&i.naturalWidth>0)'), true)

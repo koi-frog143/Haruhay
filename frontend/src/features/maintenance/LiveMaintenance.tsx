@@ -47,7 +47,7 @@ function TechnicianFrame({ children, notice, setNotice }: { children: ReactNode;
   const { notices } = useWorkspaceData(maintenanceSnapshot)
   const unread = notices.filter(notice => !notice.read_at).length
   useEffect(() => { document.title = 'Maintenance jobs | Haruhay' }, [])
-  return <StaffWorkspace title="Maintenance" home={ticketPath('technician')} section="Assigned jobs" notice={notice} onNotice={setNotice}
+  return <StaffWorkspace title="Technician workspace" home={ticketPath('technician')} section="Assigned jobs" notice={notice} onNotice={setNotice}
     actions={<button className="admin-secondary" onClick={() => setNotifications(true)}>Notifications{unread > 0 ? ' (' + unread + ')' : ''}</button>}>
     <div className="maintenance-live">{children}</div>
     {notifications && <ResidentDialog title="Notifications" footerNote="" onClose={() => setNotifications(false)}>
@@ -90,17 +90,17 @@ function TicketList({ role }: { role: MaintenanceRole }) {
     setRefreshing(false)
   }
   return <>
-    <AdminHeading eyebrow={owner ? 'Repair operations' : 'Repair and care'} title={owner ? 'Maintenance queue' : technician ? 'My jobs' : 'Maintenance tickets'}
-      description={owner ? 'Assign, prioritize and track repairs for your properties.' : technician ? 'Start your assigned jobs and keep residents updated.' : 'Report an issue and follow your repairs.'}
+    <AdminHeading eyebrow={owner ? 'Repair operations' : technician ? 'Technician workspace' : 'Repair and care'} title={owner ? 'Maintenance queue' : technician ? 'Assigned jobs' : 'Maintenance tickets'}
+      description={owner ? 'Assign, prioritize and track repairs for your properties.' : technician ? 'Open an assigned job to see its location, issue, and next action.' : 'Report an issue and follow your repairs.'}
       action={owner ? <button className="admin-secondary" onClick={() => setStaffOpen(true)}>Manage technicians</button>
         : !technician && <a className="admin-primary" href={ticketPath(role) + '/new'}>Report an issue</a>} />
     {owner ? <AdminMetrics node="18:2184" items={[
       { value: unassigned.length, label: 'Needs assignment', icon: 'imgIconTicket' },
       { value: urgent.length, label: 'Urgent issues', icon: 'imgIconZap', tone: 'red' },
       { value: awaiting.length, label: 'Awaiting confirmation', icon: 'imgIconCheck', tone: 'mint' },
-    ]} /> : <section className="maintenance-summary" aria-label="Maintenance summary">
+    ]} /> : !technician && <section className="maintenance-summary" aria-label="Maintenance summary">
       {[
-        { label: technician ? 'Assigned jobs' : 'Active requests', value: open.length, icon: 'icon-ticket-metric.svg' },
+        { label: 'Active requests', value: open.length, icon: 'icon-ticket-metric.svg' },
         { label: 'In progress', value: open.filter(ticket => ticket.status === 'IN_PROGRESS').length, icon: 'maintenance-clock-metric.svg' },
         { label: 'Awaiting confirmation', value: awaiting.length, icon: 'maintenance-check-metric.svg' },
       ].map(metric => <article className="maintenance-metric-card" key={metric.label}><span className="resident-card-icon"><img width="24" height="24" src={'./assets/dashboard/' + metric.icon} alt="" /></span><strong>{metric.value}</strong><span>{metric.label}</span></article>)}
@@ -126,7 +126,16 @@ function TicketList({ role }: { role: MaintenanceRole }) {
       </div>
       {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}
       <p className="ux-results-count" role="status">{visible.length} {visible.length === 1 ? 'ticket' : 'tickets'}</p>
-      <AdminTable columns={['Issue', 'Ticket', 'Location', 'Status']} rows={visible.map(ticket => ({
+      {technician && visible.length > 0 ? <ul className="admin-panel maintenance-staff-jobs">
+        {visible.map(ticket => <li key={ticket.id}>
+          <div>
+            <strong>{ticketTitle(ticket)}</strong>
+            <small>{ticket.property_name} · {ticket.location} · {ticket.category_label}</small>
+          </div>
+          <AdminStatus>{maintenanceStatus[ticket.status]}</AdminStatus>
+          <a className={['ASSIGNED', 'IN_PROGRESS'].includes(ticket.status) ? 'admin-primary' : 'admin-secondary'} href={ticketPath(role, ticket.id)} aria-label={`Open job ${ticket.ticket_number}`}>Open job</a>
+        </li>)}
+      </ul> : <AdminTable columns={['Issue', 'Ticket', 'Location', 'Status']} rows={visible.map(ticket => ({
         key: ticket.id,
         cells: [
           <div className="maintenance-issue-cell"><a href={ticketPath(role, ticket.id)}>{ticketTitle(ticket)}</a><small>{ticket.category_label}</small></div>,
@@ -134,7 +143,7 @@ function TicketList({ role }: { role: MaintenanceRole }) {
           <div className="maintenance-issue-cell">{ticket.location}<small>{ticket.property_name}{owner && ticket.technician_name ? ' · ' + ticket.technician_name : ''}</small></div>,
           <div className="maintenance-ticket-status"><AdminStatus>{maintenanceStatus[ticket.status]}</AdminStatus>{(owner || ticket.priority !== 'ROUTINE') && <AdminStatus>{maintenancePriority[ticket.priority]}</AdminStatus>}</div>,
         ],
-      }))} empty={error ? 'Ticket records could not be refreshed.' : filter === 'Needs assignment' ? 'No requests need assignment.' : filter === 'History' ? 'No closed or cancelled tickets match your filters.' : 'No maintenance tickets match your filters.'} />
+      }))} empty={error ? 'Ticket records could not be refreshed.' : filter === 'Needs assignment' ? 'No requests need assignment.' : filter === 'History' ? 'No closed or cancelled tickets match your filters.' : 'No maintenance tickets match your filters.'} />}
     </section>
     {staffOpen && <StaffManager onClose={() => setStaffOpen(false)} />}
   </>

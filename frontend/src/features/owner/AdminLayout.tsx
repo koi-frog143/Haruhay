@@ -45,8 +45,8 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
   useEffect(() => { document.title = `${active} | Haruhay administration` }, [active])
   const entries = [
     ...navigation.map(item => ({ title: item.title ?? item.label, detail: 'Owner workspace', href: item.href })),
-    ...residents.map(resident => ({ title: resident.fullName, detail: `${resident.id} Â· Room ${resident.room}`, href: `#/admin/residents/${resident.id}` })),
-    ...tickets.map(ticket => ({ title: ticket.title, detail: `${ticket.ticketNumber ?? ticket.id} Â· ${ticket.workflowStatus ?? ticket.status}`, href: `#/admin/maintenance/${ticket.id}` })),
+    ...residents.map(resident => ({ title: resident.fullName, detail: `${resident.id} · Room ${resident.room}`, href: `#/admin/residents/${resident.id}` })),
+    ...tickets.map(ticket => ({ title: ticket.title, detail: `${ticket.ticketNumber ?? ticket.id} · ${ticket.workflowStatus ?? ticket.status}`, href: `#/admin/maintenance/${ticket.id}` })),
   ]
   const results = query.trim() ? entries.filter(item => query.toLowerCase().trim().split(/\s+/u).every(term => `${item.title} ${item.detail}`.toLowerCase().includes(term))) : []
   useEffect(() => { const media = matchMedia('(max-width: 980px)'); const update = () => setNarrow(media.matches); media.addEventListener('change', update); return () => media.removeEventListener('change', update) }, [])
@@ -106,7 +106,7 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
         </div>
       </header>
       <div className="admin-content" id="admin-main" tabIndex={-1}>{liveError && <p role="alert">{liveError}</p>}{children}</div>
-      {notice && <div className="admin-toast ux-toast" role="status" aria-live="polite">{notice}<button aria-label="Dismiss message" onClick={onDismissNotice}>Ã—</button></div>}
+      {notice && <div className="admin-toast ux-toast" role="status" aria-live="polite">{notice}<button aria-label="Dismiss message" onClick={onDismissNotice}>×</button></div>}
       <NotificationPrompt inbox={inbox} role="owner" onOpen={() => setPanel('notifications')} />
       {panel === 'notifications' && <ResidentInbox inbox={inbox} role="owner" onClose={() => setPanel(null)} />}
       {panel && panel !== 'notifications' && <ResidentDialog title={panel === 'search' ? 'Search Haruhay' : 'Property support'} onClose={() => setPanel(null)}><div className="dialog-body">{panel === 'search' ? <><label>Search pages, residents and tickets<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><p role="status">{query.trim() ? `${results.length} results` : 'Enter a search term.'}</p><ul className="dialog-list">{results.map((item, index) => <li key={index}><a href={item.href} onClick={() => setPanel(null)}>{item.title}</a><small>{item.detail}</small></li>)}</ul></> : <><p>{settings.property.name}</p><p>{settings.property.contact}</p><p>Contact your property team directly for help.</p><a href="#/admin/settings" onClick={() => setPanel(null)}>Manage property contact details</a></>}</div></ResidentDialog>}

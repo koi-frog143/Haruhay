@@ -3,23 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../auth/registrationApi'
 import ResidentDialog from '../../shared/ResidentDialog'
+import { applicantRent, knownMoveIn, money } from './roomPricing'
 import './RoomFlow.css'
 
 export type Charge = { name:string; basis:string; amount:number|null; notes:string }
 export type RoomTerms = { id:string; property_id:string; property_name:string; label:string; capacity:number; room_type:string; terms_version:number; description:string; published:boolean; accepting_applications:boolean; pricing_basis:string; monthly_rent:number|null; applicant_monthly_quote:number|null; applicant_monthly_rent?:number|null; security_deposit:number|null; advance_months:number|null; inclusions:string; house_rules:string; charges:Charge[]; available:number; move_in_known_subtotal?:number; estimate_incomplete?:boolean }
 export type RoomOffer = { id:string; version:number; room_version:number; room_id:string; accepted_at:string|null; reason:string; terms:RoomTerms }
-const money=(n:number|null|undefined)=>n==null?'To be confirmed':new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(n)
 const basis = (value: string) => ({ PRIVATE: 'Private', SHARED: 'Shared', PER_PERSON: 'Per person', PER_ROOM: 'Per room', INCLUDED: 'Included in rent', FIXED_MONTHLY: 'Fixed monthly charge', FIXED_MOVE_IN: 'One-time move-in charge', USAGE_BASED: 'Based on usage', TO_CONFIRM: 'To be confirmed' }[value] || value)
-function applicantRent(room: RoomTerms) {
-  if (room.applicant_monthly_rent !== undefined) return room.applicant_monthly_rent
-  return room.applicant_monthly_quote ?? (room.pricing_basis === 'PER_PERSON' || room.capacity === 1 ? room.monthly_rent : null)
-}
-
-function knownMoveIn(room: RoomTerms) {
-  const fixed = room.charges.filter(charge => ['FIXED_MOVE_IN', 'FIXED_MONTHLY'].includes(charge.basis))
-    .reduce((total, charge) => total + (charge.amount ?? 0), 0)
-  return room.move_in_known_subtotal ?? (room.security_deposit ?? 0) + (applicantRent(room) ?? 0) * (room.advance_months ?? 0) + fixed
-}
 
 export function Terms({ room, compact = false }: { room: RoomTerms; compact?: boolean }) {
   const monthly = applicantRent(room)
@@ -52,12 +42,11 @@ export function Terms({ room, compact = false }: { room: RoomTerms; compact?: bo
   </div>
 }
 
-export function RoomPicker({ property, onChoose, browse }: { property: string; onChoose: (room: RoomTerms | null) => void; browse: boolean }) {
+export function RoomPicker({ property, onChoose }: { property: string; onChoose: (room: RoomTerms | null) => void }) {
   const [rooms, setRooms] = useState<RoomTerms[]>([])
   const [error, setError] = useState('')
   const [view, setView] = useState<RoomTerms | null>(null)
   const [selected, setSelected] = useState('')
-  const [roomType, setRoomType] = useState('')
   const [loading, setLoading] = useState(true)
   const [reload, setReload] = useState(0)
   useEffect(() => {
@@ -68,7 +57,6 @@ export function RoomPicker({ property, onChoose, browse }: { property: string; o
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [property, reload])
-  const visible = rooms.filter(room => !roomType || room.room_type === roomType)
   function choose(room: RoomTerms) {
     setSelected(room.id)
     onChoose(room)
@@ -76,17 +64,13 @@ export function RoomPicker({ property, onChoose, browse }: { property: string; o
   }
 
   return <section className="room-picker">
-    {!browse && <><h3>Find your place</h3><p>Applying does not reserve a place.</p></>}
-    {browse && <label className="editorial-room-filter">Room type<select value={roomType} onChange={event => setRoomType(event.target.value)}>
-      <option value="">All room types</option><option value="PRIVATE">Private</option><option value="SHARED">Shared</option>
-    </select></label>}
+    <h3>Find your place</h3><p>Applying does not reserve a place.</p>
     {loading && <p role="status">Loading rooms...</p>}
     {error && <div role="alert" className="ux-status" data-tone="error">{error} <button type="button" className="admin-secondary" onClick={() => { setError(''); setLoading(true); setReload(value => value + 1) }}>Retry loading rooms</button></div>}
-    {!loading && !error && !visible.length && <p>{rooms.length ? 'No rooms match this filter.' : 'No published rooms yet. Please contact your property owner.'}</p>}
-    <div className="room-cards editorial-room-cards">{visible.map(room => {
+    {!loading && !error && !rooms.length && <p>No published rooms yet. Please contact your property owner.</p>}
+    <div className="room-cards editorial-room-cards">{rooms.map(room => {
       const open = room.accepting_applications && room.available > 0
       return <article key={room.id} className={'room-card' + (selected === room.id ? ' selected' : '')}>
-        {browse && <div className="room-placeholder"><img src="./assets/dashboard/icon-home.svg" width="28" height="28" alt="" /><span>Room photo unavailable</span></div>}
         <div className="editorial-room-card-heading"><h4>{room.label}</h4><span className="editorial-label" data-tone={open ? 'blue' : 'warm'}>{open ? room.available + (room.available === 1 ? ' place available' : ' places available') : room.available === 0 ? 'Currently full' : 'Applications closed'}</span></div>
         <p>{room.property_name} · {basis(room.room_type)}</p>
         <strong>{room.monthly_rent == null ? 'Rent to be confirmed' : money(room.monthly_rent) + ' / month'}</strong>
@@ -94,14 +78,14 @@ export function RoomPicker({ property, onChoose, browse }: { property: string; o
         <p>{room.inclusions || 'Inclusions to be confirmed'}</p>
         {room.move_in_known_subtotal != null && <p>Known move-in costs: <strong>{money(room.move_in_known_subtotal)}</strong></p>}
         <div className="editorial-links">
-          <button type="button" className={browse ? 'admin-primary' : 'admin-secondary'} onClick={() => setView(room)}>{browse ? 'See room details' : 'View details'}</button>
-          {!browse && <button type="button" className="admin-primary" aria-pressed={selected === room.id} disabled={!open} onClick={() => choose(room)}>{selected === room.id ? 'Selected' : 'Choose room'}</button>}
+          <button type="button" className="admin-secondary" onClick={() => setView(room)}>View details</button>
+          <button type="button" className="admin-primary" aria-pressed={selected === room.id} disabled={!open} onClick={() => choose(room)}>{selected === room.id ? 'Selected' : 'Choose room'}</button>
         </div>
       </article>
     })}</div>
     {view && <ResidentDialog className="editorial-room-dialog" footerNote="" title="Room details" onClose={() => setView(null)}>
       <Terms room={view} />
-      <div className="editorial-room-actions"><p>Applying does not reserve a place.</p><button type="button" className="dialog-primary" disabled={!view.accepting_applications || view.available === 0} onClick={() => choose(view)}>{browse ? 'Apply for this room' : 'Choose this room'}</button></div>
+      <div className="editorial-room-actions"><p>Applying does not reserve a place.</p><button type="button" className="dialog-primary" disabled={!view.accepting_applications || view.available === 0} onClick={() => choose(view)}>Choose this room</button></div>
     </ResidentDialog>}
   </section>
 }

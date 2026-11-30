@@ -85,7 +85,7 @@ try {
   await browser.check('Expired sessions clear the workspace and return to sign-in', async () => {
     await browser.evaluate('window.workspaceClockOffset += 31000; window.sessionResponse = 401')
     await browser.click('a[href="#/admin/dashboard"]')
-    await heading('Welcome back')
+    await heading('Sign in to Haruhay')
     assert.equal(await browser.evaluate('location.hash'), '#/login')
     assert.equal(await browser.evaluate('Boolean(document.querySelector(".admin-shell"))'), false)
   })
@@ -101,7 +101,7 @@ try {
     await heading('Payments & billing')
     await browser.click('button[aria-label="Open resident navigation"]')
     await browser.click('.resident-nav a[href="#/resident/profile"]')
-    await heading('My Haruhay profile')
+    await heading('My profile')
     assert.equal(await browser.evaluate('window.accountRequests'), requests)
     assert.equal(await browser.evaluate('window.workspaceLoadingFrames'), 0)
     assert.equal(await browser.evaluate('document.documentElement.scrollWidth > innerWidth'), false)

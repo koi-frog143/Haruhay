@@ -91,46 +91,42 @@ export default function ResidentProfile() {
   }
 
   return <ResidentLayout activeSection="My profile" breadcrumb="My profile" notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>
-    <div className="resident-content profile-content">
+    <div className="resident-content profile-content" data-design-node="197:964">
       <header className="resident-page-heading">
-        <span>PERSONAL INFORMATION</span>
-        <h1>My Haruhay profile</h1>
-        <p>Your details, preferences and current residence.</p>
+        <span>{resident.property || 'Resident workspace'}</span>
+        <h1>My profile</h1>
+        <p>Manage your contact details and notification preferences.</p>
       </header>
 
       <div className="profile-grid">
         <section className="profile-panel profile-account" aria-labelledby="profile-account-title">
-          <h2 id="profile-account-title">Resident account</h2>
-          <div className="profile-avatar" aria-hidden="true">
-            <ResidentAvatar name={profile.nickname || profile.fullName} source={residentPhotoUrl(profile.photoVersion)} />
+          <div className="profile-account-heading">
+            <div>
+              <h2 id="profile-account-title">Resident account</h2>
+              {profile.nickname && <p>Nickname · {profile.nickname}</p>}
+              <span className="editorial-label" data-tone={resident.verified ? 'success' : 'warning'}>{resident.verified ? 'Email verified' : 'Email verification needed'}</span>
+            </div>
+            <div className="profile-avatar" aria-hidden="true">
+              <ResidentAvatar name={profile.nickname || profile.fullName} source={residentPhotoUrl(profile.photoVersion)} />
+            </div>
           </div>
-          <h3>{profile.fullName}</h3>
-          {profile.nickname && <p>Nickname · {profile.nickname}</p>}
-          <p>{resident.room} · Resident</p>
-          <span className="profile-verified">{resident.status.toUpperCase()}{resident.verified ? ' · VERIFIED' : ' · NOT VERIFIED'}</span>
-          <button className="profile-edit" type="button" onClick={openDialog}>Edit profile</button>
+          <dl className="profile-facts">
+            <div><dt>Name</dt><dd>{profile.fullName}</dd></div>
+            <div><dt>Sign-in email</dt><dd>{profile.email}</dd></div>
+            <div><dt>Mobile number</dt><dd>{profile.mobile || 'Not provided'}</dd></div>
+            <div><dt>Current stay</dt><dd>{[resident.property, resident.room].filter(Boolean).join(' · ') || 'Unavailable'}</dd></div>
+            <div><dt>Move-in date</dt><dd><time dateTime={resident.moveIn}>{resident.moveIn}</time></dd></div>
+          </dl>
+          <div className="editorial-links">
+            <button className="admin-primary" type="button" onClick={openDialog}>Edit profile</button>
+            <button className="admin-secondary" type="button" onClick={() => setChangeEmail(true)}>Change sign-in email</button>
+          </div>
         </section>
-
-        <div className="profile-details-column">
-          <section className="profile-panel profile-details" aria-labelledby="profile-details-title">
-            <h2 id="profile-details-title">Personal details</h2>
-            <dl>
-              <div><dt>Email</dt><dd>{profile.email}</dd></div>
-              <div><dt>Mobile</dt><dd>{profile.mobile}</dd></div>
-              <div><dt>Residence</dt><dd>{resident.property || '—'}</dd></div>
-              <div><dt>Room</dt><dd>{resident.room}</dd></div>
-              <div><dt>Move-in date</dt><dd><time dateTime={resident.moveIn}>{resident.moveIn}</time></dd></div>
-            </dl>
-            <button className="profile-edit" type="button" onClick={() => setChangeEmail(true)}>Change sign-in email</button>
-          </section>
-          <section className="profile-panel profile-preferences" aria-labelledby="profile-preferences-title">
-            <h2 id="profile-preferences-title">Your preferences</h2>
-            <button type="button" onClick={() => setLivePreferences(true)}>
-              <img src="./assets/dashboard/profile-bell.svg" width="22" height="22" alt="" />
-              <span>Notification preferences &amp; reminders</span>
-            </button>
-          </section>
-        </div>
+        <section className="profile-panel profile-preferences" aria-labelledby="profile-preferences-title">
+          <h2 id="profile-preferences-title">Notification preferences</h2>
+          <p>Manage announcements, maintenance updates, and payment notices.</p>
+          <button className="admin-secondary" type="button" onClick={() => setLivePreferences(true)}>Manage preferences</button>
+        </section>
       </div>
       <ResidentTransferOffers />
       <ConfirmedAgreement />
@@ -162,8 +158,8 @@ export default function ResidentProfile() {
           <label>Mobile number<input name="mobile" type="tel" autoComplete="tel" defaultValue={profile.mobile} maxLength={25} required /></label>
         </div>
         {error && <p className="profile-form-error" role="alert">{error}</p>}
-        <div className="profile-dialog-actions">
-          <button type="submit" className="admin-primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+        <div className="editorial-links">
+          <button type="submit" className="admin-primary" disabled={busy} aria-busy={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
         </div>
       </form>
     </ResidentDialog>}

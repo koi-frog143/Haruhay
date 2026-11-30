@@ -158,7 +158,7 @@ function ArchiveDialog({ notice, onClose, onSaved }: { notice: OwnerNotice; onCl
     {error && <p className="admin-error" role="alert">{error}</p>}
     <div className="admin-actions">
       <button className="admin-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-      <button className="admin-primary" disabled={busy} onClick={async () => {
+      <button className="ux-danger" disabled={busy} aria-busy={busy} onClick={async () => {
         setBusy(true)
         setError('')
         try {

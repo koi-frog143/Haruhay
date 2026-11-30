@@ -90,7 +90,9 @@ try{
     assert.equal(await b.evaluate('document.activeElement.readOnly'),true)
     assert.equal(await b.evaluate('Object.values(sessionStorage).some(v=>v.includes("haruhay:visit:"))'),false)
     await api('/auth/logout',{})
-    assert.equal((await api('/public/visitor-pass',{token:new URL(firstLink).hash.split('/').at(-1)})).status,410)
+    const oldLink = await api('/public/visitor-pass',{token:new URL(firstLink).hash.split('/').at(-1)})
+    assert.equal(oldLink.status,404,'Replacement removes the old status link')
+    assert.equal(Boolean(oldLink.data.token),false)
     assert.equal((await api('/logbook/records')).status,401)
   })
   await b.check('Guest pass opens without an account on desktop and phone and survives refresh',async()=>{
@@ -121,7 +123,7 @@ try{
     assert.equal((await records(true)).find(r=>r.visit_id===visit).checked_in,null)
     await b.click('dialog input[name=identity]');await b.screenshot('390-guard-verification');await b.submit('dialog form');await text('Visitor checked in.')
   })
-  for(const width of [1440,390])await b.check(width+'px guard layout, Who’s inside and keyboard dialog',async()=>{
+  for(const width of [1440,768,390])await b.check(width+'px guard layout, Who’s inside and keyboard dialog',async()=>{
     await b.viewport(width);await b.navigate('/guard/logbook');await text('QR Browser Visitor');await button('Who’s inside?')
     await wait('document.activeElement.id==="visitor-results-heading"');await geometry();await b.screenshot(width+'-guard-inside')
     await button('Verify checkout');await b.tab();assert.equal(await b.evaluate('Boolean(document.activeElement.closest("dialog"))'),true)
