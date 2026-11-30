@@ -12,7 +12,7 @@ import { getWorkspaceSession, loadWorkspaceSession } from '../../app/workspaceSe
 import type { SettingsKind } from './AdminSettings'
 
 type Kind = Exclude<SettingsKind, 'reports'>
-type Props = { kind: Kind; title: string; eyebrow: string; onClose: () => void; onSaved: (message: string) => void }
+type Props = { kind: Kind; title: string; eyebrow: string; initialProperty?: string; onClose: () => void; onSaved: (message: string) => void }
 type Settings = {
   details: { name: string; contact: string; amenities: string; houseRules: string }
   billing: { dueDay: number; graceDays: number; automaticEnabled: boolean; postingDay: number }
@@ -22,9 +22,9 @@ type Settings = {
 type AuditEntry = { id: string; action: string; actor: string; occurredAt: string; details: string }
 const sections = { property: 'details', billing: 'billing', notifications: 'notifications', security: 'records' } as const
 
-export default function LivePropertySettings({ kind, title, eyebrow, onClose, onSaved }: Props) {
+export default function LivePropertySettings({ kind, title, eyebrow, initialProperty, onClose, onSaved }: Props) {
   const properties = getWorkspaceSession()?.properties.filter(property => !property.sample) ?? []
-  const [property, setProperty] = useState(properties[0]?.id ?? '')
+  const [property, setProperty] = useState(properties.find(record => record.id === initialProperty)?.id ?? properties[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
   return <ResidentDialog title={title} eyebrow={eyebrow} onClose={onClose} busy={busy}
     dismissOnBackdrop={false} footerNote="">

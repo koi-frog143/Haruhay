@@ -4,13 +4,16 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${GMAIL_ADDRESS:earldomingo165@gmail.com}
+    username: ${GMAIL_ADDRESS:ownerharuhay@gmail.com}
     password: ${GMAIL_APP_PASSWORD}
+    test-connection: true
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
       mail.smtp.starttls.required: true
       mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
 haruhay:
   delivery: smtp
-  mail-from: ${GMAIL_ADDRESS:earldomingo165@gmail.com}
+  mail-from: ${GMAIL_ADDRESS:ownerharuhay@gmail.com}

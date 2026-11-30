@@ -56,7 +56,7 @@ export default function ResidentDialog({ title, eyebrow, onClose, children, foot
   return <dialog ref={dialog} className={`resident-dialog ux-dialog ${className}`} aria-labelledby={titleId} aria-describedby={note ? descriptionId : undefined} onCancel={event => { event.preventDefault(); requestClose() }} onClick={event => { if (dismissOnBackdrop && !dirty() && event.target === event.currentTarget) requestClose() }} onInputCapture={event => markEdited(event.target)} onChangeCapture={event => markEdited(event.target)} onResetCapture={event => {
     if (event.target instanceof HTMLFormElement) editedForms.current.delete(event.target)
   }} onKeyDown={event => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !(event.target instanceof HTMLSelectElement)) {
       event.preventDefault()
       event.stopPropagation()
       requestClose()
@@ -74,7 +74,7 @@ export default function ResidentDialog({ title, eyebrow, onClose, children, foot
       {confirmDiscard && <div className="ux-status ux-discard" data-tone="warning">
         <p role="alert">You have unsaved changes. Keep editing or discard them.</p>
         <button type="button" className="admin-primary" ref={element => { element?.focus() }} onClick={() => { setConfirmDiscard(false); titleElement.current?.focus() }}>Keep editing</button>
-        <button type="button" className="admin-secondary" onClick={onClose}>Discard changes</button>
+        <button type="button" className="ux-danger" onClick={onClose}>Discard changes</button>
       </div>}
       <div inert={confirmDiscard}>
         {eyebrow && <p className="dialog-eyebrow">{eyebrow}</p>}

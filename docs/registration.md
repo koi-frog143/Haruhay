@@ -60,23 +60,25 @@ Each file identifies its recipient. The account ID is available from GET /api/ac
 
 Password recovery uses the same SMTP configuration as account verification. A reset link expires after 30 minutes by default. Set `PASSWORD_RESET_TTL` to change its lifetime, for example `15m`. Completing a reset signs out the current browser and invalidates older sessions for that account on their next request.
 
-### Gmail setup for earldomingo165@gmail.com
+### Gmail setup for the showcase owner
 
-The gmail profile configures smtp.gmail.com:587 with required STARTTLS, certificate-host checks and authentication. The From address and login default to earldomingo165@gmail.com. It overrides development file delivery when enabled after dev.
+The Gmail profile uses authenticated STARTTLS on `smtp.gmail.com:587`. For the showcase, `ownerharuhay@gmail.com` is the Haruhay owner sign-in and the SMTP sender. The `residentharuhay@gmail.com` inbox receives resident registration mail.
 
-Enable Google 2-Step Verification and generate an app password at httpvvs://myaccount.google.com/apppasswords while signed in to that Gmail account. Use the app password, not your normal Google password. Do not share it in chat or commit it.
+Sign in as `ownerharuhay@gmail.com`, enable Google 2-Step Verification, and [create a Google app password](https://myaccount.google.com/apppasswords). Enter that password only at the private PowerShell prompt. To revoke Haruhay’s previous Google authorization, open the same page while signed into the former sender and remove its Haruhay app password.
 
-From the repository root:
+With the existing showcase database, run this from the repository root in PowerShell.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\haruhay-backend\start-gmail.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\haruhay-backend\start-gmail.ps1 -SkipOwnerBootstrap
 ~~~
 
-The script privately prompts for the Google app password and, if missing from your terminal environment, the separate Haruhay owner password. It defaults DEV_OWNER_EMAIL to the sender only when no owner email was configured. An existing owner keeps its stored Haruhay password; this does not reset accounts. Secrets exist only in the process environment while the backend runs and are restored/removed when the script exits. No password is saved in a configuration file.
+The launcher verifies SMTP authentication at startup. Once it starts, use **Forgot password?** with `ownerharuhay@gmail.com` to set the Haruhay owner password after the account reset. Then open **Browse rooms** in a separate browser profile or private window and apply as `residentharuhay@gmail.com`. Verify that inbox and approve the application from the owner session.
 
-Stop an already running backend with Ctrl+C before launching this script. Start the frontend separately with npm.cmd run dev. Sign up using the resident's own email; verification and approval messages are addressed to that email, while the Gmail account is the sender. When currently signed in, use **Create account with another email** to sign out and start a blank signup form. To apply with the current identity, leave its email unchanged.
+For a fresh database, run the launcher without `-SkipOwnerBootstrap` to set a Haruhay password and create the owner. The default owner sign-in follows `-SenderEmail` unless `DEV_OWNER_EMAIL` is set. The launcher reuses an app password from the terminal only when `GMAIL_ADDRESS` matches the selected sender. It restores the previous process settings when it exits.
 
-For a deployment or an already configured environment, enable profiles dev,gmail and supply GMAIL_APP_PASSWORD through your secret configuration. GMAIL_ADDRESS overrides the sender/login. Never use the dev database/profile for production. A real Gmail message still requires a valid app password; automated tests exercise the mail adapter with a mocked SMTP sender, not your Gmail inbox.
+Stop an already running backend with Ctrl+C before launching the script. Start the frontend separately with `npm.cmd run dev` from `frontend`. The Gmail profile can also be run with a configured secret by enabling `dev,gmail` and supplying `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in the backend environment. Keep the dev profile and local database for development.
+
+Under **Settings → Staff & permissions**, the owner can create guards and technicians using unique demo addresses such as `guard@example.test` and `technician@example.test`. Both sign in with the Haruhay password the owner sets. A working mailbox is needed if you want to use email-based password recovery for that staff account.
 
 For another SMTP provider, configure the backend terminal:
 

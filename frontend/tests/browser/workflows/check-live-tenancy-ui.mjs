@@ -117,7 +117,7 @@ try {
     await login(resident,password)
     await b.viewport(390)
     await b.navigate('/resident/profile')
-    await text('My Haruhay profile')
+    await text('My profile')
     await button('Review transfer terms')
     await wait('document.activeElement?.matches("dialog h2")')
     await fit()

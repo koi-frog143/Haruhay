@@ -29,10 +29,10 @@ type Preview = {
   snapshot: string
 }
 
-export default function LiveReportDialog({ onClose, onDownload }: { onClose: () => void; onDownload: (message: string) => void }) {
+export default function LiveReportDialog({ initialProperty, onClose, onDownload }: { initialProperty?: string; onClose: () => void; onDownload: (message: string) => void }) {
   const properties = getWorkspaceSession()?.properties.filter(property => !property.sample) ?? []
   const [today] = useState(() => manilaInputDate().slice(0, 10))
-  const [property, setProperty] = useState(properties.length === 1 ? properties[0].id : '')
+  const [property, setProperty] = useState(properties.find(record => record.id === initialProperty)?.id ?? (properties.length === 1 ? properties[0].id : ''))
   const [type, setType] = useState<ReportKind>('COLLECTIONS')
   const [from, setFrom] = useState(today.slice(0, 7) + '-01')
   const [through, setThrough] = useState(today)

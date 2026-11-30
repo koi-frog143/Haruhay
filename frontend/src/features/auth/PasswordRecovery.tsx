@@ -57,10 +57,10 @@ export default function PasswordRecovery({ token }: { token?: string }) {
 
   return <main className="auth-shell live-auth" data-design-node="18:217">
     <WelcomePanel screen="reset" />
-    <section className="form-panel reset" aria-labelledby="password-recovery-title">
+    <section className="form-panel reset editorial-auth-form" aria-labelledby="password-recovery-title">
       <div className="auth-content">
         <header className="auth-header">
-          <span className="badge">RESET ACCESS</span>
+          <p className="editorial-auth-eyebrow">Account recovery</p>
           <h1 id="password-recovery-title">{title}</h1>
           <p>{completing ? 'Use at least 12 characters for your new password.' : 'Enter your sign-in email to request a secure reset link.'}</p>
         </header>
@@ -82,7 +82,7 @@ export default function PasswordRecovery({ token }: { token?: string }) {
             placeholder="you@example.com" autoComplete="email" maxLength={254} disabled={busy}
             {...feedback.fieldProps('email')} error={feedback.fieldError('email')} />}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="primary-button" disabled={busy}>
+          <button className="admin-primary" disabled={busy} aria-busy={busy}>
             {completing ? busy ? 'Updating…' : 'Update password' : busy ? 'Requesting…' : requested ? 'Request another link' : 'Send reset link'}
           </button>
           {requested && <div className="form-notice" role="status">

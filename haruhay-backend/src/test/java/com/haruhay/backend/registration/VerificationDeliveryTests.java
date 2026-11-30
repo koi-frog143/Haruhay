@@ -35,10 +35,11 @@ class VerificationDeliveryTests {
             "LOCAL DEVELOPMENT ONLY","https://frontend.example.test/#/reset-password?token=sample-local-token",address);
         verifyNoMoreInteractions(sender);
     }
-    @Test void smtpSendsVerificationAndActivationToTheApplicantFromConfiguredOwner() {
+    @Test void smtpSendsVerificationAndApprovalToTheApplicantFromConfiguredOwner() {
         var sender=mock(JavaMailSender.class);
         var beans=new DefaultListableBeanFactory(); beans.registerSingleton("mail",sender);
-        var delivery=new VerificationDelivery("smtp","http://localhost:5173","earldomingo165@gmail.com",
+        String from="owner@example.test";
+        var delivery=new VerificationDelivery("smtp","http://localhost:5173",from,
             "unused-local-folder",beans.getBeanProvider(JavaMailSender.class),new MockEnvironment());
         UUID account=UUID.randomUUID(), application=UUID.randomUUID();
         assertThat(delivery.deliver(account,"another-resident@example.test","test-verification-token")).isEqualTo("SMTP_ACCEPTED");
@@ -46,7 +47,7 @@ class VerificationDeliveryTests {
         var messages=ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(sender,times(2)).send(messages.capture());
         for(var message:messages.getAllValues()) {
-            assertThat(message.getFrom()).isEqualTo("earldomingo165@gmail.com");
+            assertThat(message.getFrom()).isEqualTo(from);
             assertThat(message.getTo()).containsExactly("another-resident@example.test");
         }
         assertThat(messages.getAllValues().get(0).getText()).contains("/#/account/verify?token=test-verification-token");
@@ -56,7 +57,7 @@ class VerificationDeliveryTests {
         var sender=mock(JavaMailSender.class);
         doThrow(new org.springframework.mail.MailAuthenticationException("Provider details must stay private")).when(sender).send(any(SimpleMailMessage.class));
         var beans=new DefaultListableBeanFactory(); beans.registerSingleton("mail",sender);
-        var delivery=new VerificationDelivery("smtp","http://localhost:5173","earldomingo165@gmail.com",
+        var delivery=new VerificationDelivery("smtp","http://localhost:5173","owner@example.test",
             "unused-local-folder",beans.getBeanProvider(JavaMailSender.class),new MockEnvironment());
         assertThatThrownBy(() -> delivery.deliver(UUID.randomUUID(),"resident@example.test","private-token"))
             .isInstanceOfSatisfying(FlowException.class,e -> { assertThat(e.code).isEqualTo("DELIVERY_UNAVAILABLE"); assertThat(e.getMessage()).doesNotContain("private-token","Provider details"); });

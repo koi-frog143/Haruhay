@@ -138,9 +138,9 @@ try {
     await text('External escalation recorded')
     await b.screenshot('1440-owner-assignment')
   })
-  await b.check('Assigned technician sees My jobs, posts progress, and requests confirmation', async () => {
+  await b.check('Assigned technician sees assigned jobs, posts progress, and requests confirmation', async () => {
     await login(emails[0], staffPassword)
-    await text('My jobs')
+    await text('Assigned jobs')
     assert.equal(await b.evaluate('location.hash'), '#/technician/jobs')
     await b.navigate('/admin/maintenance')
     await wait('location.hash==="#/technician/jobs"')

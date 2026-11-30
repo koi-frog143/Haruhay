@@ -147,7 +147,7 @@ function ReviewPayment({ id, onClose, onSaved }: { id: string; onClose: () => vo
       {(stale || pending && exceedsBalance || !payment && error) && <button className="admin-secondary" disabled={busy} onClick={reload}>Reload payment</button>}
       {pending && <><button className="admin-primary" disabled={busy || stale || exceedsBalance} onClick={() => void review('approve')}>Approve payment</button>
         <button className="admin-secondary" disabled={busy || stale} onClick={() => void review('decline')}>Decline payment</button></>}
-      {payment?.status === 'APPROVED' && <button className="admin-secondary" disabled={busy || stale} onClick={() => void review('reverse')}>Reverse approval</button>}
+      {payment?.status === 'APPROVED' && <button className="ux-danger" disabled={busy || stale} aria-busy={busy} onClick={() => void review('reverse')}>Reverse approval</button>}
     </div>
   </ResidentDialog>
 }

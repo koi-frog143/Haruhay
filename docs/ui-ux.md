@@ -1,5 +1,7 @@
 # Haruhay web redesign
 
+The [Warm Editorial frontend audit](warm-editorial-audit.md) maps the latest approved design to the live routes and dialogs. This document describes the earlier redesign and its verification.
+
 The web redesign uses Haruhay’s DM Sans, navy, soft blues, and ivory. Public pages introduce the property search, resident pages lead with the next useful action, and staff workspaces group navigation and expose review queues.
 
 The separate Figma page contains 14 editable desktop and mobile concept frames. They cover the public landing, applicant status, resident dashboard, owner review, guard workspace, listing editor, and shared feedback states. The original web prototype is the audit baseline. [Redesign concepts](https://www.figma.com/design/BrWLcw8zdtGPEEXgmSzRJ4/?node-id=165-2) · [Original prototype](https://www.figma.com/design/BrWLcw8zdtGPEEXgmSzRJ4/?node-id=73-2)
