@@ -1,7 +1,7 @@
 package com.haruhay.backend.access;
 
-import static com.haruhay.backend.access.ResidentAccessService.Direction.ENTRY;
-import static com.haruhay.backend.access.ResidentAccessService.Direction.EXIT;
+import static com.haruhay.backend.Service.ResidentAccessService.Direction.ENTRY;
+import static com.haruhay.backend.Service.ResidentAccessService.Direction.EXIT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -10,10 +10,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.haruhay.backend.access.ResidentAccessService.Direction;
-import com.haruhay.backend.access.ResidentAccessService.RecordMovement;
-import com.haruhay.backend.registration.FlowException;
-import com.haruhay.backend.registration.TenancyService;
+import com.haruhay.backend.Service.ResidentAccessService.Direction;
+import com.haruhay.backend.Service.ResidentAccessService.RecordMovement;
+import com.haruhay.backend.Service.ResidentAccessService;
+import com.haruhay.backend.error.FlowException;
+import com.haruhay.backend.Service.TenancyService;
 import com.jayway.jsonpath.JsonPath;
 import java.time.OffsetDateTime;
 import java.util.List;

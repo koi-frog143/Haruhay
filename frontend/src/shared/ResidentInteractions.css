@@ -31,14 +31,10 @@
 .resident-pending-requests li span { color: #a26a2c; font-size: 12px; }
 .community-card-open { width: 100%; text-align: left; cursor: pointer; color: var(--ink); }
 .community-card-open:hover { border-color: var(--blue); }
-.resident-search:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-.resident-search-launch { display: none; }
 @media (max-width: 480px) {
   .resident-dialog { padding: 20px; }
   .resident-dialog h2 { font-size: 22px; }
-  .resident-search { display: none; }
-  .resident-search-launch { display: grid; }
 }
 .resident-inbox li { overflow-wrap: anywhere; }
 .resident-inbox li > button { justify-self: start; }

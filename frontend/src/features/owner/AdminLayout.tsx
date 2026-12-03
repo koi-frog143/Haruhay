@@ -1,6 +1,7 @@
 import { getWorkspaceSession, signOutWorkspace } from '../../app/workspaceSession'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import NavigationRegion from '../../shared/NavigationRegion'
 import { AdminIcon } from './AdminUI'
 import ResidentDialog from '../../shared/ResidentDialog'
 import WorkspaceBrand from '../../shared/WorkspaceBrand'
@@ -113,7 +114,7 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
           <button type="button" className="admin-menu-button" ref={menu} aria-label="Open admin navigation" aria-expanded={navOpen} aria-controls="admin-navigation" onClick={() => setNavOpen(true)}>Menu</button>
         </div>
       </header>
-      <div className="admin-content" id="admin-main" tabIndex={-1}>{liveError && <p role="alert">{liveError}</p>}{children}</div>
+      <div className="admin-content" id="admin-main" tabIndex={-1}>{liveError && <p role="alert">{liveError}</p>}<NavigationRegion>{children}</NavigationRegion></div>
       {notice && <div className="admin-toast ux-toast" role="status" aria-live="polite">{notice}<button aria-label="Dismiss message" onClick={onDismissNotice}>×</button></div>}
       <NotificationPrompt inbox={inbox} role="owner" onOpen={() => setPanel('notifications')} />
       {panel === 'notifications' && <ResidentInbox inbox={inbox} role="owner" onClose={() => setPanel(null)} />}

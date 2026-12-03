@@ -148,7 +148,7 @@ $env:UI_MAIL_DIR = '..\haruhay-backend\target\test-browser-run\mail'
 | 3 | `node tests/browser/workflows/check-visitor-qr-ui.mjs` | Resident requests, staff approval, anonymous guest passes, scanning and confirmation, checkout, and fallback |
 | 4 | `node tests/browser/workflows/check-maintenance-ui.mjs` | Ticket creation, assignment, the technician workspace, and completion |
 | 5 | `node tests/browser/workflows/check-live-payments-ui.mjs` | Reporting, verifying, and correcting payments, including receipts and reversals |
-| 6 | `node tests/browser/workflows/check-live-tenancy-ui.mjs` | Transfers, profile edits, verified email changes, move-out, and final billing |
+| 6 | `node tests/browser/workflows/check-live-tenancy-ui.mjs` | Transfers, profile edits, verified email changes, live access revocation, and owner access to final bills |
 | 7 | `node tests/browser/workflows/check-ux-redesign-ui.mjs` | Desktop and narrow layouts across public, applicant, resident, and owner screens |
 | 8 | `node tests/browser/registration/check-application-status-ui.mjs` | Applicant-only navigation, corrections, and the transition to the resident portal |
 | 9 | `node tests/browser/registration/check-room-flow-ui.mjs` | Room pricing and disclosures, accepted terms, and revised offers |

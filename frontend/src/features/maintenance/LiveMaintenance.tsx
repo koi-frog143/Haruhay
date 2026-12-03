@@ -15,6 +15,8 @@ import { isArchived, maintenancePriority, maintenanceSnapshot, maintenanceStatus
 import type { LiveTicket, MaintenanceRole } from './maintenanceApi'
 import StaffWorkspace from '../../shared/StaffWorkspace'
 import { useListReturn } from '../../shared/useListReturn'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import NavigationRegion from '../../shared/NavigationRegion'
 import './Maintenance.css'
 import './LiveMaintenance.css'
 
@@ -63,17 +65,23 @@ function TechnicianFrame({ children, notice, setNotice }: { children: ReactNode;
 }
 
 function TicketList({ role }: { role: MaintenanceRole }) {
-  const { tickets, error } = useWorkspaceData(maintenanceSnapshot)
+  const { tickets, error, loaded } = useWorkspaceData(maintenanceSnapshot)
   const owner = role === 'owner'
   const technician = role === 'technician'
   const { view: { filter, query, property }, setView, remember } = useListReturn('repairs-' + role, {
     filter: owner ? 'Needs assignment' : technician ? 'All' : 'Active', query: '', property: '',
   })
-  const setFilter = (filter: string) => setView(previous => ({ ...previous, filter }))
+  const [queueStep, setQueueStep] = useState<number | null>(null)
+  function selectQueue(option: string) {
+    if (filter === option) return
+    setView(previous => ({ ...previous, filter: option }))
+    setQueueStep(step => (step ?? 0) + 1)
+  }
   const setQuery = (query: string) => setView(previous => ({ ...previous, query }))
   const setProperty = (property: string) => setView(previous => ({ ...previous, property }))
   const [staffOpen, setStaffOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const initialLoading = !loaded && !error
   const properties = getWorkspaceSession()?.properties ?? []
   const scoped = tickets.filter(ticket => !property || ticket.property_id === property)
   const open = scoped.filter(ticket => !isArchived(ticket))
@@ -111,6 +119,7 @@ function TicketList({ role }: { role: MaintenanceRole }) {
       description={owner ? 'Assign, prioritize and track repairs for your properties.' : technician ? 'Find your next repair and post progress from its job record.' : 'Report an issue and follow your repairs.'}
       action={owner ? <button className="admin-secondary" onClick={() => setStaffOpen(true)}>Manage technicians</button>
         : !technician && <a className="admin-primary" href={ticketPath(role) + '/new'}>Report an issue</a>} />
+    {initialLoading ? <LoadingSkeleton variant="list" label="Loading maintenance tickets" /> : <>
     {owner ? <AdminMetrics node="18:2184" items={[
       { value: unassigned.length, label: 'Needs assignment', icon: 'imgIconTicket' },
       { value: urgent.length, label: 'Urgent issues', icon: 'imgIconZap', tone: 'red' },
@@ -130,7 +139,7 @@ function TicketList({ role }: { role: MaintenanceRole }) {
           ...visible.map(ticket => [ticket.ticket_number, ticket.property_name, ticket.location, ticket.category_label, ticket.description, maintenancePriority[ticket.priority], maintenanceStatus[ticket.status]]),
         ])}>Export CSV</button>}
       </div>}
-      <div className="admin-tabs" aria-label="Filter tickets">{filters.map(option => <button type="button" key={option} aria-pressed={filter === option} className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>{option}</button>)}</div>
+      <div className="admin-tabs" aria-label="Ticket queues">{filters.map(option => <button type="button" key={option} aria-pressed={filter === option} className={filter === option ? 'active' : ''} onClick={() => selectQueue(option)}>{option}</button>)}</div>
       <div className="admin-toolbar maintenance-live-toolbar">
         <label>{technician ? 'Search jobs' : 'Search tickets'}<input type="search" placeholder="Issue, ticket number or location" value={query} onChange={event => setQuery(event.target.value)} /></label>
         {owner && properties.length > 1 && <label>Property<select value={property} onChange={event => setProperty(event.target.value)}>
@@ -141,6 +150,7 @@ function TicketList({ role }: { role: MaintenanceRole }) {
           <button className="admin-secondary" disabled={refreshing} onClick={() => void refresh()}>Refresh tickets</button>
         </div>
       </div>
+      <NavigationRegion step={queueStep} variant="list" label="Loading maintenance queue">
       {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}
       <p className="ux-results-count" role="status">{technician && error && !visible.length ? 'Job count unavailable' : `${visible.length} ${technician ? (visible.length === 1 ? 'job' : 'jobs') : (visible.length === 1 ? 'ticket' : 'tickets')}`}</p>
       {technician && visible.length > 0 ? <ul className="admin-panel maintenance-staff-jobs">
@@ -170,7 +180,9 @@ function TicketList({ role }: { role: MaintenanceRole }) {
           <div className="maintenance-ticket-status"><AdminStatus>{maintenanceStatus[ticket.status]}</AdminStatus>{(owner || ticket.priority !== 'ROUTINE') && <AdminStatus>{maintenancePriority[ticket.priority]}</AdminStatus>}</div>,
         ],
       }))} empty={error ? 'Ticket records could not be refreshed.' : filter === 'Needs assignment' ? 'No requests need assignment.' : filter === 'History' ? 'No closed or cancelled tickets match your filters.' : 'No maintenance tickets match your filters.'} />}
+      </NavigationRegion>
     </section>
+    </>}
     {staffOpen && <StaffManager onClose={() => setStaffOpen(false)} />}
   </>
 }

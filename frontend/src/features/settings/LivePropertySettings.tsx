@@ -1,3 +1,5 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import NavigationRegion from '../../shared/NavigationRegion'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import AutomaticBillingSettings from './AutomaticBillingSettings'
@@ -28,6 +30,7 @@ export default function LivePropertySettings({ kind, title, eyebrow, initialProp
   const [busy, setBusy] = useState(false)
   return <ResidentDialog title={title} eyebrow={eyebrow} onClose={onClose} busy={busy}
     dismissOnBackdrop={false} footerNote="">
+    <NavigationRegion step={0} variant="detail" label="Loading settings section">
     {properties.length ? <>
       <div className="registration-form">
         <label>Property<select value={property} disabled={busy} onChange={event => setProperty(event.target.value)}>
@@ -40,6 +43,7 @@ export default function LivePropertySettings({ kind, title, eyebrow, initialProp
         <PropertyStaffRoster property={property} kind="technician" busy={busy} setBusy={setBusy} />
       </div> : <SettingsForm key={property} property={property} kind={kind} busy={busy} setBusy={setBusy} onSaved={onSaved} />}
     </> : <p><a href="#/admin/property">Add a property</a> to manage its settings.</p>}
+    </NavigationRegion>
   </ResidentDialog>
 }
 
@@ -101,7 +105,7 @@ function SettingsForm({ property, kind, busy, setBusy, onSaved }: {
     <p>{loadError}</p>
     <button type="button" className="admin-secondary" onClick={() => { setLoadError(''); setRetry(value => value + 1) }}>Retry</button>
   </div>
-  if (!settings) return <p role="status">Loading property settings…</p>
+  if (!settings) return <LoadingSkeleton variant="detail" label="Loading property settings" />
   const { details, billing, notifications, records } = settings
   return <div className="registration-form">
     <form className="registration-form" onSubmit={save}>

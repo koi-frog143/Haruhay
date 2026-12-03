@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../auth/registrationApi'
@@ -64,7 +65,7 @@ export default function PropertyStaffRoster({ property, kind, busy, setBusy, onU
     {loadError ? <div role="alert" className="ux-status" data-tone="error">
       <p>{loadError}</p>
       <button type="button" className="admin-secondary" disabled={busy} onClick={() => { setLoadError(''); setReload(value => value + 1) }}>Retry loading {title.toLowerCase()}</button>
-    </div> : !roster ? <p role="status">Loading {title.toLowerCase()}…</p> : !roster.length ? <p>No {title.toLowerCase()} assigned to this property.</p> :
+    </div> : !roster ? <LoadingSkeleton variant="list" label={"Loading " + title.toLowerCase()} /> : !roster.length ? <p>No {title.toLowerCase()} assigned to this property.</p> :
       <ul className="dialog-list">{roster.map(member => <li key={member.id}>
         <strong>{member.full_name}</strong><small>{member.email}</small>
         <small>{member.enabled ? 'Enabled' : 'Disabled'}{guards && ` · ${member.can_review ? 'Visitor review allowed' : 'Visitor review restricted'}`}</small>

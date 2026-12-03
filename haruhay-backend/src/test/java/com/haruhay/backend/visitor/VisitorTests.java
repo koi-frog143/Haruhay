@@ -1,10 +1,13 @@
 package com.haruhay.backend.visitor;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import com.haruhay.backend.registration.FlowException;
-import com.haruhay.backend.registration.RegistrationService;
+
+import com.haruhay.backend.error.FlowException;
+import com.haruhay.backend.Service.RegistrationService;
+import com.haruhay.backend.Service.VisitorService;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;

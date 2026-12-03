@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import ResidentLayout from '../resident/ResidentLayout'
 import './CommunityBoard.css'
@@ -44,7 +45,7 @@ export default function CommunityBoard({ announcementId }: { announcementId?: st
         <p>The little updates that make sharing a space easier.</p>
       </header>
 
-      {loading && <p className="resident-pending-requests" role="status">Loading announcements…</p>}
+      {loading && <LoadingSkeleton variant="list" label="Loading announcements" />}
       {error && <div className="resident-pending-requests" role="alert"><p>{error}</p><button className="admin-secondary" onClick={refresh}>Try again</button></div>}
       {!loading && !error && (featured ? <section className="community-featured live-featured" aria-labelledby="community-featured-title">
         <span className="community-notice-badge">{featured.category}</span>
@@ -122,7 +123,7 @@ function LiveAnnouncementDetail({ id }: { id: string }) {
         : detail ? <>
           <small>{detail.announcement.propertyName} · {categories[detail.announcement.category]} · {announcementDate(detail.announcement.publishedAt)}</small>
           <p>{detail.announcement.summary}</p><p className="announcement-message">{detail.message}</p>
-        </> : <p role="status">Loading announcement…</p>}
+        </> : <LoadingSkeleton variant="detail" label="Loading announcement" />}
     </div>
     <a className="dialog-primary" href="#/resident/community">Back to community board</a>
   </ResidentDialog>

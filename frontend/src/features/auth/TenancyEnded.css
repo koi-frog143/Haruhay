@@ -1,0 +1,34 @@
+.tenancy-ended-page { min-height: 100vh; background: var(--public-page); }
+.tenancy-ended-page .public-header-inner { height: 64px; padding-inline: 32px; }
+.tenancy-ended-card {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: min(calc(100% - 32px), 624px);
+  margin: 48px auto 32px;
+  padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.tenancy-ended-card::before { content: ''; width: 32px; height: 3px; background: var(--clay); }
+.tenancy-ended-card h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); line-height: 1.12; letter-spacing: -.035em; }
+.tenancy-ended-card h1:focus { outline: none; }
+.tenancy-ended-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+.tenancy-ended-facts {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  background: var(--warm);
+}
+.tenancy-ended-facts > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; font-size: 14px; }
+.tenancy-ended-facts dt { color: var(--muted); }
+.tenancy-ended-facts dd { margin: 0; text-align: end; font-weight: 600; }
+@media (max-width: 600px) {
+  .tenancy-ended-page .public-header-inner { padding-inline: 16px; }
+  .tenancy-ended-card { margin-top: 32px; }
+}

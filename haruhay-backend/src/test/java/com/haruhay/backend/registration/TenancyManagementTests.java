@@ -7,11 +7,18 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.haruhay.backend.payment.PaymentService;
-import com.haruhay.backend.holding.HoldingStationController;
-import com.haruhay.backend.holding.HoldingStationService;
-import com.haruhay.backend.maintenance.MaintenanceService;
-import com.haruhay.backend.visitor.VisitorService;
+import com.haruhay.backend.Entity.HoldingStationRequests;
+import com.haruhay.backend.Service.HoldingStationService;
+import com.haruhay.backend.Service.MaintenanceService;
+import com.haruhay.backend.Service.PaymentService;
+import com.haruhay.backend.Controller.MonthlyBillController;
+import com.haruhay.backend.error.FlowException;
+import com.haruhay.backend.Service.OnboardingService;
+import com.haruhay.backend.Service.RegistrationService;
+import com.haruhay.backend.Service.RoomAgreementService;
+import com.haruhay.backend.Service.TenancyService;
+import com.haruhay.backend.Service.VerificationDelivery;
+import com.haruhay.backend.Service.VisitorService;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
@@ -126,11 +133,11 @@ class TenancyManagementTests {
     }
 
     private HoldingStationService.Item packageForStay() {
-        return holding.create(OWNER,new HoldingStationController.CreateItem(stay.application(),"Parcel","Test parcel",
+        return holding.create(OWNER,new HoldingStationRequests.CreateItem(stay.application(),"Parcel","Test parcel",
             "Courier","Courier / sender","TRACK-1","A-1"));
     }
 
-    @Test void moveOutFreesCapacityKeepsBillingAndPermitsStaffCheckout() throws Exception {
+    @Test void moveOutFreesCapacityRevokesResidentBillingAndPermitsStaffCheckout() throws Exception {
         UUID bill=bill("2026-06");
         UUID deposit=report(bill,"1000","partial-move-out");
         payments.review(OWNER,deposit,"APPROVED",new PaymentService.Review(true,null,new BigDecimal("2500")));
@@ -160,22 +167,29 @@ class TenancyManagementTests {
         assertThatThrownBy(()->visitors.guestPass(new VisitorService.Scan(pass.shareToken()))).isInstanceOf(FlowException.class);
         assertThat(visitors.movement(OWNER,property,inside,new VisitorService.Movement("EXIT","MANUAL",null,false,null,null,"Guest returned to desk")))
             .containsEntry("allowed",true);
-        assertThat(holding.search(OWNER,new HoldingStationController.SearchInquiry("Former resident","ID","1234",
+        assertThat(holding.search(OWNER,new HoldingStationRequests.SearchInquiry("Former resident","ID","1234",
             stay.application(),null,"Pick up item")).matches()).extracting(HoldingStationService.Item::id).containsExactly(parcel.id());
-        assertThat(holding.release(OWNER,parcel.id(),new HoldingStationController.ReleaseItem("Former resident","Owner",
+        assertThat(holding.release(OWNER,parcel.id(),new HoldingStationRequests.ReleaseItem("Former resident","Owner",
             "ID","1234",true,false,true,null)).status()).isEqualTo("Claimed");
         maintenance.comment(OWNER,ticket,new MaintenanceService.Note("Repair remains scheduled"));
 
         var resident=user(RESIDENT).roles("APPLICANT");
-        mvc.perform(get("/api/resident/bills").with(resident)).andExpect(status().isOk()).andExpect(jsonPath("$[0].balance").value(1500));
-        mvc.perform(get("/api/resident/payments/"+deposit+"/receipt").with(resident)).andExpect(status().isOk());
+        mvc.perform(get("/api/account/admissions").with(resident)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].tenancy_end_kind").value("MOVE_OUT"))
+            .andExpect(jsonPath("$[0].tenancy_ended_at").isNotEmpty())
+            .andExpect(jsonPath("$[0].end_reason").doesNotExist());
+        mvc.perform(get("/api/resident/bills").with(resident)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/resident/payments").with(resident)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/resident/payments/"+deposit+"/receipt").with(resident)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/resident/payments/"+deposit+"/proof").with(resident)).andExpect(status().isForbidden());
         mvc.perform(get("/api/resident/tenancies").with(resident)).andExpect(status().isForbidden());
         mvc.perform(get("/api/resident/transfers").with(resident)).andExpect(status().isForbidden());
         mvc.perform(get("/api/logbook/hosts").with(resident)).andExpect(status().isForbidden());
         mvc.perform(get("/api/maintenance/tickets").with(resident)).andExpect(status().isForbidden());
-        UUID payment=report(bill,"1500","final-move-out");
-        payments.review(OWNER,payment,"APPROVED",new PaymentService.Review(true,null,new BigDecimal("1500")));
-        mvc.perform(get("/api/resident/payments/"+payment+"/receipt").with(resident)).andExpect(status().isOk());
+        assertThatThrownBy(()->report(bill,"1500","final-move-out")).isInstanceOf(FlowException.class);
+        mvc.perform(get("/api/owner/bills").with(user(OWNER).roles("OWNER"))).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].balance").value(1500));
+        mvc.perform(get("/api/owner/payments/"+deposit+"/receipt").with(user(OWNER).roles("OWNER"))).andExpect(status().isOk());
         start(OTHER,property,source);
         assertThat(agreements.publicRoom(source).get("available")).isEqualTo(0);
         assertThat(onboarding.signup(RESIDENT,"Returning resident","09171234567",null,property,RESIDENT))
@@ -183,19 +197,41 @@ class TenancyManagementTests {
     }
 
     @Test void moveOutLeavesAnotherActiveStayAvailable() throws Exception {
+        UUID endedBill=bill("2026-06");
+        UUID deposit=report(endedBill,"1000","ended-stay-reference");
+        UUID pending=report(endedBill,"100","pending-at-move-out");
+        var proof=new com.haruhay.backend.storage.PrivateImage.Image("image/png",new byte[]{1,2});
+        payments.attach(RESIDENT,deposit,proof);
+        payments.review(OWNER,deposit,"APPROVED",new PaymentService.Review(true,null,new BigDecimal("2500")));
         UUID ticket=maintenance.report(RESIDENT,new MaintenanceService.Report(UUID.randomUUID(),stay.tenancy(),
             "PLUMBING","Repair before departure",false,null));
         UUID second=(UUID)onboarding.createProperty(OWNER,"Second property").get("id");
         Stay stillActive=start(RESIDENT,second,room(second,"Other stay",4000));
+        UUID activeBill=(UUID)bills.post(OWNER_PRINCIPAL,new MonthlyBillController.PostBill(stillActive.application(),"2026-06",LocalDate.parse("2026-06-10"))).get("id");
         tenancies.moveOut(OWNER,stay.tenancy(),"Ended first stay");
-        mvc.perform(get("/api/resident/tenancies").with(user(RESIDENT).roles("APPLICANT")))
+        var resident=user(RESIDENT).roles("APPLICANT");
+        mvc.perform(get("/api/resident/tenancies").with(resident))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(stillActive.tenancy().toString()));
+        mvc.perform(get("/api/resident/bills").with(resident)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(activeBill.toString()))
+            .andExpect(jsonPath("$[0].account_balance").value(4000));
+        mvc.perform(get("/api/resident/payments").with(resident)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        for (String suffix : List.of("", "/receipt", "/proof")) {
+            mvc.perform(get("/api/resident/payments/"+deposit+suffix).with(resident)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/owner/payments/"+deposit+suffix).with(user(OWNER).roles("OWNER"))).andExpect(status().isOk());
+        }
+        assertThatThrownBy(()->payments.attach(RESIDENT,pending,proof)).isInstanceOf(FlowException.class);
+        assertThatThrownBy(()->payments.report(RESIDENT,new PaymentService.Report(endedBill,UUID.randomUUID(),deposit,
+            new BigDecimal("1"),"GCASH",LocalDate.now(ZoneId.of("Asia/Manila")),"correction"))).isInstanceOf(FlowException.class);
+        assertThat(report(activeBill,"100","active-stay-reference")).isNotNull();
         assertThatThrownBy(()->maintenance.comment(RESIDENT,ticket,new MaintenanceService.Note("Closed stay")))
             .isInstanceOfSatisfying(FlowException.class,error->assertThat(error.code).isEqualTo("MAINTENANCE_STAY_ENDED"));
     }
 
     @Test void transferNeedsAcceptancePreservesEarlierBillAndUsesNewTerms() {
         UUID original=bill("2026-06"), guest=visit(), destination=room(property,"New room",3200);
+        UUID deposit=report(original,"1000","before-transfer");
+        payments.review(OWNER,deposit,"APPROVED",new PaymentService.Review(true,null,new BigDecimal("2500")));
         var parcel=packageForStay();
         UUID proposal=propose(stay,destination);
         assertThatThrownBy(()->tenancies.complete(OWNER,stay.tenancy(),proposal)).hasMessageContaining("must accept");
@@ -219,6 +255,9 @@ class TenancyManagementTests {
         assertThat(db.queryForObject("SELECT rent FROM monthly_bills WHERE id=?",BigDecimal.class,original)).isEqualByComparingTo("2500");
         assertThat(db.queryForObject("SELECT rent FROM monthly_bills WHERE id=?",BigDecimal.class,next)).isEqualByComparingTo("3200");
         assertThat(db.queryForObject("SELECT tenancy_id FROM monthly_bills WHERE id=?",UUID.class,next)).isEqualTo(newTenancy);
+        assertThat(bills.resident(()->RESIDENT)).extracting(row->row.get("id")).containsExactly(original,next);
+        assertThat(payments.receipt(RESIDENT,false,deposit)).containsEntry("room_label","Original");
+        assertThat(report(original,"100","after-transfer")).isNotNull();
     }
 
     @Test void simultaneousTransfersCannotTakeTheSameLastSlot() throws Exception {

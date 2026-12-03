@@ -16,6 +16,7 @@ import { manilaInputDate, useWorkspaceData } from '../../shared/workspaceStore'
 import { profileInitials } from '../resident/profileData'
 import { OwnerTenancyActions } from '../resident/ResidentTenancy'
 import { useListReturn } from '../../shared/useListReturn'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 
 function CollectionChart() {
   const billing = useWorkspaceData(getPropertyBilling)
@@ -90,7 +91,8 @@ export function AdminDashboard() {
     <AdminHeading eyebrow={live?.properties.length ? property : 'Owner workspace'} title="Property overview"
       description="Review the items that need a decision and see how your property is doing."
       action={<time className="editorial-date" dateTime={today}>{paymentDateLabel(today)}</time>} />
-    <div className="editorial-dashboard editorial-owner-dashboard">
+    {live?.billingLoading ? <div className="editorial-dashboard-loading"><LoadingSkeleton variant="dashboard" label="Loading property overview" /></div>
+    : <div className="editorial-dashboard editorial-owner-dashboard">
       <div className="editorial-owner-column">
         <section className="editorial-attention" aria-labelledby="attention-heading">
           <div className="editorial-attention-header"><h2 id="attention-heading">Needs attention</h2>
@@ -145,7 +147,7 @@ export function AdminDashboard() {
         </ul>
       </section>
       </div>
-    </div>
+    </div>}
   </AdminLayout>
 }
 
@@ -191,7 +193,7 @@ export function AdminResidentDetails({ id }: { id: string }) {
   }, [id, found, attempt])
   const admission = getWorkspaceSession()?.applications.find(application => application.id === id)
   if (!resident) return <AdminLayout active="Residents" node="18:1947">
-    {id && !lookup ? <p className="ux-status" role="status">Looking up resident record…</p> : lookup?.error
+    {id && !lookup ? <LoadingSkeleton variant="detail" label="Loading resident record" /> : lookup?.error
       ? <p className="ux-status" data-tone="error" role="alert">{lookup.error} <button type="button" className="admin-secondary" onClick={() => { setLookup(null); setAttempt(value => value + 1) }}>Retry</button></p>
       : <AdminEmpty title="Resident not found"><a href="#/admin/residents">Return to the resident directory.</a></AdminEmpty>}
   </AdminLayout>

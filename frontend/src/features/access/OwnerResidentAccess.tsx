@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import AdminLayout from '../owner/AdminLayout'
@@ -95,7 +96,7 @@ function PropertyAccessHistory({ property, onSaved }: { property: string; onSave
           row.movement.entryPoint,
           <button type="button" className="admin-secondary" onClick={() => setSelected(row)}>Review record</button>,
         ],
-      }))} /> : <p role="status">Loading resident access history…</p>}
+      }))} /> : <LoadingSkeleton variant="list" label="Loading resident access history" />}
     {history && (history.hasNext || page > 0) && <div className="visitor-actions" aria-label="Access history pages">
       <button type="button" className="admin-secondary" disabled={page === 0} onClick={() => changePage(page - 1)}>Previous</button>
       <span role="status">Page {page + 1}</span>
@@ -152,7 +153,7 @@ function MovementAudit({ selected, path, onClose, onSaved }: {
   return <ResidentDialog title="Review resident movement" eyebrow="ACCESS RECORD" busy={busy} dismissOnBackdrop={false} onClose={onClose} footerNote="">
     {loadError ? <div role="alert" className="ux-status" data-tone="error">
       <p>{loadError}</p><button className="admin-secondary" onClick={() => { setLoadError(''); setRetry(value => value + 1) }}>Retry</button>
-    </div> : !audit || !current ? <p role="status">Loading movement details…</p> : <div className="visitor-form">
+    </div> : !audit || !current ? <LoadingSkeleton variant="detail" label="Loading movement details" /> : <div className="visitor-form">
       <div className="visitor-card">
         <strong>{selected.residentName}</strong>
         <p>{audit.original.propertyName} · {audit.original.roomLabel}</p>

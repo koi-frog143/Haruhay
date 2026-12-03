@@ -10,6 +10,7 @@ import ResidentLayout from './ResidentLayout'
 import ResidentTools from './ResidentTools'
 import { ResidentTransferOffers } from './ResidentTenancy'
 import { getBillingSummary, money } from './residentData'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 
 const services = [
   { title: 'Payments', description: 'Bills, payments and receipts', icon: 'icon-wallet-service.svg', href: '#/resident/payments' },
@@ -19,14 +20,16 @@ const services = [
 ]
 
 export default function ResidentDashboard() {
-  const { state: holding, loadError: holdingError } = useHoldingState()
+  const { state: holding, loadError: holdingError, loading: holdingLoading } = useHoldingState()
   const [notice, setNotice] = useState('')
   const [servicesOpen, setServicesOpen] = useState(false)
   const live = useWorkspaceData(getWorkspaceSession)
   const tickets = useWorkspaceData(getMaintenanceTickets).filter(ticket => ticket.status !== 'Resolved')
   const bill = useWorkspaceData(getBillingSummary)
   const visits = useWorkspaceData(liveVisitorRecords)
-  const repair = useWorkspaceData(() => maintenanceSnapshot().tickets.find(ticket => ticket.status === 'READY' && ticket.resident_can_update))
+  const maintenance = useWorkspaceData(maintenanceSnapshot)
+  const repair = maintenance.tickets.find(ticket => ticket.status === 'READY' && ticket.resident_can_update)
+  const loading = live?.billingLoading || holdingLoading || (!maintenance.loaded && !maintenance.error)
   const readyVisit = visits.find(visit => visit.display_status === 'EXPECTED')
   const visit = readyVisit ?? visits[0]
   const resident = useWorkspaceData(getCurrentResident)
@@ -59,7 +62,8 @@ export default function ResidentDashboard() {
         {roomNumber && <div className="editorial-room-plaque"><span>Room</span><strong>{roomNumber}</strong></div>}
       </header>
       <ResidentTransferOffers />
-      <div className="editorial-dashboard editorial-resident-dashboard">
+      {loading ? <div className="editorial-dashboard-loading"><LoadingSkeleton variant="dashboard" label="Loading your dashboard" /></div>
+      : <div className="editorial-dashboard editorial-resident-dashboard">
         <div className="editorial-resident-main">
           <section className="admin-panel editorial-next-task">
             <h2>{nextAction?.title ?? (live?.paymentError || holdingError ? 'Latest updates' : 'You’re all caught up')}</h2>
@@ -75,7 +79,7 @@ export default function ResidentDashboard() {
           <section className="admin-panel editorial-attention">
             <h2>Recent activity</h2>
             <ul className="editorial-queue">
-              <li><div><h3>Maintenance</h3><p>{tickets[0]?.title || 'No open requests'}</p></div>
+              <li><div><h3>Maintenance</h3><p>{maintenance.error || tickets[0]?.title || 'No open requests'}</p></div>
                 <a className={tickets[0] ? 'editorial-label' : ''} data-tone="blue" href={tickets[0] ? '#/resident/maintenance/' + encodeURIComponent(tickets[0].id) : '#/resident/maintenance'}>{tickets[0]?.workflowStatus || 'View repairs'}</a></li>
               <li><div><h3>Holding Station</h3><p>{holdingError || (readyItem ? readyItem.description + ' · Shelf ' + readyItem.slot : 'No packages ready for pickup')}</p></div>
                 <a className={pickupCount ? 'editorial-label' : ''} data-tone="success" href="#/resident/holding-station">{pickupCount ? pickupCount + ' ready for pickup' : 'View packages'}</a></li>
@@ -93,7 +97,7 @@ export default function ResidentDashboard() {
           {terms?.house_rules && <details><summary>House rules</summary><p className="room-multiline">{terms.house_rules}</p></details>}
           <a href="#/resident/profile">View profile</a>
         </section>
-      </div>
+      </div>}
       <section className="resident-explore" aria-labelledby="resident-explore-title">
         <div className="resident-section-heading">
           <h2 id="resident-explore-title">Explore Haruhay</h2>
@@ -105,6 +109,6 @@ export default function ResidentDashboard() {
         </a>)}</div>
       </section>
     </div>
-    {servicesOpen && <ResidentTools mode="services" onClose={() => setServicesOpen(false)} />}
+    {servicesOpen && <ResidentTools onClose={() => setServicesOpen(false)} />}
   </ResidentLayout>
 }

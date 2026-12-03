@@ -7,6 +7,7 @@ import { paymentDateLabel, paymentMethod, paymentPath, receiptNumber } from './p
 import type { PaymentRole, Receipt } from './paymentApi'
 import { philippineTime } from '../visitors/visitorApi'
 import artwork from '../landing/landing-artwork.json'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 
 export default function PaymentReceipt({ id, role }: { id: string; role: PaymentRole }) {
   const [receipt, setReceipt] = useState<Receipt>()
@@ -24,7 +25,7 @@ export default function PaymentReceipt({ id, role }: { id: string; role: Payment
     <div className="payment-live-actions payment-receipt-controls"><a href={back}>← {role === 'owner' ? 'Back to approvals' : 'Back to payment history'}</a>
       {receipt && <button className="admin-primary" onClick={() => window.print()}>Print receipt</button>}</div>
     {error ? <section className="admin-panel"><h1>Payment acknowledgment</h1><p role="alert">{error}</p><button className="admin-secondary" onClick={() => { setError(''); setRetry(value => value + 1) }}>Try again</button></section>
-      : !receipt ? <p role="status">Loading receipt…</p>
+      : !receipt ? <LoadingSkeleton variant="detail" heading label="Loading receipt" />
         : <article className="admin-panel payment-receipt">
           <div className="payment-receipt-brand"><img src={artwork.HaruhayFinalWebFallbackMark} width="40" height="40" alt="" /><strong>Haruhay</strong></div>
           <h1>Payment acknowledgment</h1>

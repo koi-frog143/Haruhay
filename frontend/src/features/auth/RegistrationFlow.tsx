@@ -17,8 +17,10 @@ import './PublicApplication.css'
 import AdminLayout from '../owner/AdminLayout'
 import WorkspaceBrand from '../../shared/WorkspaceBrand'
 import ResidentDialog from '../../shared/ResidentDialog'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import NavigationRegion from '../../shared/NavigationRegion'
 import { useFormFeedback } from '../../shared/FormFeedback'
-import { loadWorkspaceSession, clearWorkspaceSession, getWorkspaceSession, hasActiveStay, hasEndedStay, hasPendingApplication, signOutWorkspace, subscribeWorkspaceSession } from '../../app/workspaceSession'
+import { loadWorkspaceSession, clearWorkspaceSession, getWorkspaceSession, hasActiveStay, signOutWorkspace, subscribeWorkspaceSession, workspaceHome } from '../../app/workspaceSession'
 
 const node = '18:1809'
 const label = (status: string) => ({ AWAITING_EMAIL: 'Verify email', PENDING_APPROVAL: 'Pending owner approval', APPROVED: 'Active tenancy', CORRECTIONS_REQUESTED: 'Corrections requested', REJECTED: 'Rejected', CANCELLED: 'Cancelled' }[status] || status)
@@ -57,7 +59,7 @@ function Workspace({ account, children, message, dismiss }: { account: Account; 
       </header>
       <main className="applicant-main" data-design-node="176:326">
         {signOutError && <p className="ux-status" data-tone="error" role="alert">{signOutError}</p>}
-        {children}
+        <NavigationRegion variant="detail">{children}</NavigationRegion>
       </main>
     </div>
 }
@@ -185,13 +187,17 @@ export default function RegistrationFlow({ workspace = false }: { workspace?: bo
         }
       } else {
         await api('/auth/login', new URLSearchParams({ username: String(d.get('email')), password: String(d.get('password')) }))
-        const identity = await api<Account>('/account'); const workspace = await loadWorkspaceSession(identity); setAccount(identity); window.location.hash = identity.role === 'GUARD' ? '/guard/logbook' : identity.role === 'TECHNICIAN' ? '/technician/jobs' : identity.role === 'OWNER' ? '/admin/dashboard' : hasActiveStay(workspace.applications) ? '/resident/dashboard' : hasEndedStay(workspace.applications) && !hasPendingApplication(workspace.applications) ? '/resident/payments' : '/account/status'
+        const identity = await api<Account>('/account')
+        const workspace = await loadWorkspaceSession(identity)
+        setAccount(identity)
+        window.location.hash = workspaceHome(workspace)
       }
     })
   }
   const signingIn = !signup && !verify
   if (!account || signup || verify) return <div className={'auth-shell live-auth'+(signup?' live-signup':'')}>
     <PublicHeader page={signingIn ? 'login' : 'application'} />
+    <NavigationRegion variant={signup ? 'sign-up' : 'sign-in'} label={signup ? 'Loading sign up' : signingIn ? 'Loading sign in' : 'Loading verification'} className="navigation-auth" waiting={loading}>
     <main className={'form-panel ' + (signup && !submitted ? 'register public-application-panel' : 'editorial-auth-form')
       + (signingIn ? ' sign-in-panel' : '') + (submitted ? ' application-confirmation' : '')}
       aria-labelledby="live-auth-title" data-design-node={verify ? '176:284' : submitted ? '247:3265' : directRoom ? '247:3184' : signup ? '18:158' : '251:3067'}><div className="auth-content">
@@ -220,7 +226,7 @@ export default function RegistrationFlow({ workspace = false }: { workspace?: bo
       </div>
         : submitted ? <a className="admin-primary" href="#/login">Continue to sign in</a>
           : !applicationAvailable ? <div className="public-room-panel" aria-busy={roomDetails.loading}>
-            {roomDetails.loading && <p role="status">Loading the selected room…</p>}
+            {roomDetails.loading && <LoadingSkeleton variant="detail" label="Loading the selected room" />}
             {roomDetails.error && <p className="form-error" role="alert">{roomDetails.error}</p>}
             {chosenRoom && <p role="status">{canApplyForRoom(chosenRoom) ? 'Ask the property owner to confirm monthly rent before applying.' : 'This room is currently unavailable for applications.'}</p>}
             <div className="editorial-links">
@@ -233,7 +239,7 @@ export default function RegistrationFlow({ workspace = false }: { workspace?: bo
             {directRoom && chosenRoom && <input type="hidden" name="propertyId" value={chosenRoom.property_id} />}
             {signup && !directRoom && <section className="application-room-picker">
               <div className="ux-form-header"><h2>Choose a property and room</h2><p>See availability, fees and house rules before you apply.</p></div>
-              <div className="form-field"><label htmlFor="live-property">Dormitory / property</label><div className="input-wrap"><img className="field-icon" src={artwork.register.IconBuilding} alt="" /><select id="live-property" name="propertyId" {...feedback.fieldProps('propertyId')} required disabled={propertyLoad !== 'ready'} value={propertyChoice} onChange={e=>{setPropertyChoice(e.target.value);chooseRoom(null)}}><option value="" disabled>Choose your boarding house</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>{feedback.fieldError('propertyId')}{propertyLoad === 'loading' && <p role="status" className="onboarding-hint">Loading properties...</p>}
+              <div className="form-field"><label htmlFor="live-property">Dormitory / property</label><div className="input-wrap"><img className="field-icon" src={artwork.register.IconBuilding} alt="" /><select id="live-property" name="propertyId" {...feedback.fieldProps('propertyId')} required disabled={propertyLoad !== 'ready'} value={propertyChoice} onChange={e=>{setPropertyChoice(e.target.value);chooseRoom(null)}}><option value="" disabled>Choose your boarding house</option>{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>{feedback.fieldError('propertyId')}{propertyLoad === 'loading' && <LoadingSkeleton variant="list" label="Loading properties" />}
               {propertyLoad === 'error' && <p className="ux-status" data-tone="error" role="alert">Properties could not be loaded. <button className="admin-secondary" type="button" onClick={() => { setPropertyLoad('loading'); setPropertyRetry(n => n + 1) }}>Try again</button></p>}
               {propertyLoad === 'ready' && !properties.length && <p className="onboarding-hint">No properties are accepting applications yet. Check back later or contact the property owner.</p>}</div>
               {propertyChoice && <RoomPicker key={propertyChoice} property={propertyChoice} onChoose={chooseRoom} />}
@@ -264,6 +270,7 @@ export default function RegistrationFlow({ workspace = false }: { workspace?: bo
       {showTerms && chosenRoom && <ResidentDialog className="editorial-room-dialog" title="Room terms" onClose={() => setShowTerms(false)}><Terms room={chosenRoom} compact /></ResidentDialog>}
       {signingIn && <p className="signup-entry public-auth-switch">New to Haruhay? <a href={publicRoomHref()}>Sign up</a></p>}
     </div></main>
+    </NavigationRegion>
   </div>
   return <Workspace account={account} message={notice} dismiss={()=>setNotice('')}><div className="onboarding-content">
     {error && <p role="alert" className="form-error">{error}</p>}{notice && account.role!=='OWNER' && <p role="status" className="form-notice">{notice}</p>}
@@ -366,7 +373,7 @@ function Applicant({ account, run, busy, notice, refresh, error, version }: Tool
       <p>{waiting ? 'Your email is verified. The owner will review your application.' : 'Check what’s complete and whether you need to take action.'}</p>
     </header>
     {loadError && <div className="application-error" role="alert"><p>{loadError}</p><button className="admin-secondary" onClick={refresh}>Try again</button></div>}
-    {!apps && !loadError && <p role="status">Loading your application...</p>}
+    {!apps && !loadError && <LoadingSkeleton variant="detail" label="Loading your application" />}
     <div className="application-columns"><div className="application-main">
       {apps?.length === 0 && <section className="application-card"><img className="application-status-icon" src="./assets/dashboard/icon-home.svg" alt="" /><h2>Your place is waiting</h2><p>Choose your property to submit an application using this account.</p><a className="admin-primary" href="#/register">Apply to a property</a></section>}
       {apps?.map(a => {

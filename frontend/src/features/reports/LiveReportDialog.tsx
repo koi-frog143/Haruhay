@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import NavigationRegion from '../../shared/NavigationRegion'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import type { FormEvent } from 'react'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { AdminTable } from '../owner/AdminUI'
@@ -88,6 +90,7 @@ export default function LiveReportDialog({ initialProperty, onClose, onDownload 
 
   return <ResidentDialog title="Export & reports" eyebrow="REPORTING TOOLS" className="owner-report-dialog" footerNote=""
     protectEdits={false} busy={Boolean(busy)} onClose={onClose}>
+    <NavigationRegion step={0} variant="detail" label="Loading export and reports">
     {!properties.length ? <div className="dialog-body">
       <p>Add a property to generate reports.</p><a href="#/admin/property" onClick={onClose}>Open property setup</a>
     </div> : <>
@@ -113,7 +116,7 @@ export default function LiveReportDialog({ initialProperty, onClose, onDownload 
         </button>
       </form>
       {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}
-      {busy === 'preview' && <p role="status">Loading report records…</p>}
+      {busy === 'preview' && !current && <LoadingSkeleton variant="list" label="Loading report records" />}
       {current && <section className="owner-report-result" aria-label="Report preview">
         <h3>{current.report}</h3>
         <p>{current.property} · {current.from ? current.from + ' through ' + current.through + ' (PHT)' : 'Current snapshot'}</p>
@@ -131,5 +134,6 @@ export default function LiveReportDialog({ initialProperty, onClose, onDownload 
         </button>
       </section>}
     </>}
+    </NavigationRegion>
   </ResidentDialog>
 }

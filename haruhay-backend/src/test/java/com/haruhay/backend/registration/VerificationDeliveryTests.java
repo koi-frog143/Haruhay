@@ -2,6 +2,9 @@ package com.haruhay.backend.registration;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+
+import com.haruhay.backend.error.FlowException;
+import com.haruhay.backend.Service.VerificationDelivery;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -9,9 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.env.MockEnvironment;
 
 class VerificationDeliveryTests {
     @Test void passwordResetUsesConfiguredSmtpAndDevelopmentFileDelivery(@TempDir Path folder) throws Exception {

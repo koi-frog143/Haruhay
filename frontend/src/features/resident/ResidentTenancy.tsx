@@ -1,3 +1,6 @@
+import { PublicHeader } from '../auth/PublicHeader'
+import NavigationRegion from '../../shared/NavigationRegion'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../auth/registrationApi'
@@ -59,7 +62,7 @@ export function OwnerTenancyActions({ admission, onSaved }: { admission: Admissi
       <button type="button" className="ux-danger" onClick={() => setModal('move-out')}>End tenancy</button>
     </div> : <p>Tenancy ended{admission.tenancy_ended_at ? ' on ' + shortDate.format(new Date(admission.tenancy_ended_at)) : ''}. Past bills and service records remain available to authorized staff.</p>}
     {active && <button type="button" className="admin-link-button" onClick={() => setReload(previous => previous + 1)}>Refresh transfers</button>}
-    {!transfers && !error && <p role="status">Loading transfers…</p>}
+    {!transfers && !error && <LoadingSkeleton variant="list" label="Loading transfers" />}
     {error && <p className="admin-error" role="alert">{error}</p>}
     {pending && <div className="tenancy-summary">
       <div><strong>{pending.source_room_label} → {pending.destination_room_label}</strong><p>{pending.status === 'ACCEPTED' ? 'The resident accepted the proposed terms.' : 'Waiting for the resident to accept the room terms in My profile.'}</p></div>
@@ -97,7 +100,7 @@ function MoveOutDialog({ path, onClose, onSaved }: { path: string; onClose: () =
   }
 
   return <ResidentDialog title="End tenancy" eyebrow="TENANCY MANAGEMENT" dismissOnBackdrop={false} busy={busy} onClose={onClose} footerNote="">
-    {!summary && !error && <p role="status">Checking what needs attention…</p>}
+    {!summary && !error && <LoadingSkeleton variant="detail" label="Checking what needs attention" />}
     {error && <p className="admin-error" role="alert">{error}</p>}
     {!summary && error && <button type="button" className="admin-secondary" onClick={() => { setError(''); setReload(reload + 1) }}>Retry summary</button>}
     {summary && <form className="registration-form" onSubmit={submit}>
@@ -110,7 +113,7 @@ function MoveOutDialog({ path, onClose, onSaved }: { path: string; onClose: () =
         <div><dt>Approved visits awaiting arrival</dt><dd>{summary.ready_passes}</dd></div>
         <div><dt>Guests still inside</dt><dd>{summary.guests_inside}</dd></div>
       </dl>
-      <p>Ending this stay releases the room slot and closes guest entry. Staff can still check guests out and handle packages and repairs. The resident can pay existing bills and open their receipts.</p>
+      <p>Ending this stay releases the room slot and closes guest entry. Staff can still check guests out and handle packages and repairs. The resident loses access to this stay’s billing and can contact you for final bills and receipts.</p>
       <label>Reason for ending tenancy<textarea name="reason" required maxLength={1000} rows={3} /></label>
       <label className="room-check"><input type="checkbox" name="confirmed" required />I confirm this tenancy should end immediately.</label>
       <button className="ux-danger" disabled={busy} aria-busy={busy}>{busy ? 'Ending tenancy…' : 'Confirm end tenancy'}</button>
@@ -149,7 +152,7 @@ function ProposeTransfer({ path, admission, replacing, onClose, onSaved }: {
 
   return <ResidentDialog title="Propose room transfer" eyebrow="TENANCY MANAGEMENT" dismissOnBackdrop={false} busy={busy} onClose={onClose} footerNote="">
     <p>The resident must accept the destination room and its terms before you complete the transfer. Availability is checked again at completion.{replacing ? ' Saving this proposal closes the previous one.' : ''}</p>
-    {!rooms && !error && <p role="status">Checking available rooms…</p>}
+    {!rooms && !error && <LoadingSkeleton variant="list" label="Checking available rooms" />}
     {error && <p role="alert" className="admin-error">{error}</p>}
     {!rooms && error && <button type="button" className="admin-secondary" onClick={() => { setError(''); setReload(reload + 1) }}>Retry room list</button>}
     {rooms?.length === 0 && <p>No other rooms in this property have an available slot.</p>}
@@ -231,9 +234,9 @@ export function VerifySignInEmail() {
   const [error, setError] = useState('')
   const [verified, setVerified] = useState(false)
   useEffect(() => { document.title = 'Confirm sign-in email | Haruhay' }, [])
-  return <main className="registration-shell">
+  return <><PublicHeader page="recovery" /><main className="registration-shell">
+    <NavigationRegion label="Loading email confirmation" variant="sign-in">
     <section className="registration-card tenancy-verification">
-      <img src="./assets/brand/HaruhayFinalWebFallbackWordmark.png" width="140" alt="Haruhay" />
       <h1>Confirm sign-in email</h1>
       {verified ? <p role="status">Your email address is updated. Sign in with your new email and your existing password.</p>
         : <p>{token ? 'Confirm this address while signed in with your current email. Once confirmed, use the new address to sign in.' : 'This link is missing its verification code. Open the link from your email.'}</p>}
@@ -245,5 +248,6 @@ export function VerifySignInEmail() {
       }}>{busy ? 'Confirming…' : 'Confirm my new email'}</button>}
       {verified || error ? <a href="#/login">Go to sign in</a> : null}
     </section>
-  </main>
+    </NavigationRegion>
+  </main></>
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AuthField } from './AuthShared'
 import { PublicHeader } from './PublicHeader'
+import NavigationRegion from '../../shared/NavigationRegion'
 import { useFormFeedback } from '../../shared/FormFeedback'
 import { api, ApiError } from './registrationApi'
 import { publicAuthError } from './publicAuthErrors'
@@ -63,6 +64,7 @@ export default function PasswordRecovery({ token }: { token?: string }) {
 
   return <div className="auth-shell live-auth">
     <PublicHeader page="recovery" />
+    <NavigationRegion variant="sign-in" label="Loading password recovery" className="navigation-auth">
     <main className="form-panel reset editorial-auth-form" aria-labelledby="password-recovery-title" data-design-node="247:3244">
       <div className="auth-content">
         <header className="auth-header">
@@ -102,5 +104,6 @@ export default function PasswordRecovery({ token }: { token?: string }) {
         </nav>
       </div>
     </main>
+    </NavigationRegion>
   </div>
 }

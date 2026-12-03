@@ -11,7 +11,7 @@ async function waitFor(expression) {
   throw new Error('Timed out waiting for ' + expression)
 }
 
-const heading = (title) => waitFor(`[...document.querySelectorAll('h1')].some(element => element.textContent.includes(${JSON.stringify(title)}))`)
+const heading = (title) => waitFor(`[...document.querySelectorAll('h1')].some(element => !element.closest('[inert]') && element.getClientRects().length && element.textContent.includes(${JSON.stringify(title)}))`)
 
 try {
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -126,7 +126,7 @@ try {
     const search = '.maintenance-live-toolbar input[type=search]'
     await browser.fill(search, 'faucet')
     const last = '.maintenance-list tbody tr:last-child a'
-    await waitFor('document.querySelectorAll(".maintenance-list tbody tr").length === 20')
+    await waitFor('document.querySelectorAll(".maintenance-list:not([inert] *) tbody tr").length === 20')
     await browser.evaluate(`document.querySelector(${JSON.stringify(last)}).scrollIntoView({ block: "center" })`)
     await browser.pause(180)
     const scrollTop = await browser.evaluate('scrollY')
@@ -148,7 +148,7 @@ try {
 
   await browser.check('Collection trend sits close to the review queue and fits twelve months on a phone', async () => {
     await browser.click('a[href="#/admin/dashboard"]')
-    await waitFor('Boolean(document.querySelector(".admin-chart-empty"))')
+    await waitFor('Boolean(document.querySelector(".admin-chart-empty:not([inert] *)"))')
     const emptyChart = await browser.evaluate(`(() => {
       const queue = document.getElementById('attention-heading').closest('section')
       const chart = document.querySelector('.admin-chart').getBoundingClientRect()
@@ -203,6 +203,23 @@ try {
   await browser.viewport(390)
   await browser.send('Page.navigate', { url: browser.origin + '/?resident#/resident/dashboard' })
   await heading('Welcome home, Test')
+  await browser.check('The resident header omits global search and keeps notifications, support and services accessible', async () => {
+    for (const width of [1440, 768, 390]) {
+      await browser.viewport(width)
+      assert.equal(await browser.evaluate(`Boolean(document.querySelector('.resident-topbar :is([role=search], [type=search], [aria-label="Search Haruhay"])'))`), false)
+      await browser.click('.resident-inbox-launch')
+      await waitFor('document.querySelector("dialog[open] h2")?.textContent === "Notifications"')
+      await browser.escape()
+      await waitFor('document.activeElement.matches(".resident-inbox-launch")')
+    }
+    await browser.evaluate('[...document.querySelectorAll("button")].find(button => button.textContent === "All services").click()')
+    await waitFor(`Boolean(document.querySelector('dialog[open] a[href="#/resident/payments"]'))`)
+    await browser.escape()
+    await browser.click('.resident-menu-button')
+    await browser.click('.resident-support-link')
+    await waitFor('document.querySelector("dialog[open] h2")?.textContent === "My support requests"')
+    await browser.escape()
+  })
   await browser.check('Resident navigation stays visible at desktop and returns focus when dismissed at narrow widths', async () => {
     for (const [width, height] of [[1920, 700], [1440, 600], [1152, 420]]) {
       await browser.viewport(width, height)

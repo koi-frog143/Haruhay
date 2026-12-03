@@ -14,12 +14,12 @@ const password = 'Browser-resident-password42'
 const mailDir = path.resolve(process.env.UI_MAIL_DIR || '../haruhay-backend/target/tenancy-browser-mail')
 const b = await browserChecks('live-tenancy')
 
-async function wait(expression) {
-  for (let attempt = 0; attempt < 120; attempt++) {
-    if (await b.evaluate(expression)) return
-    await b.pause(100)
+async function wait(expression, browser = b, attempts = 120) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (await browser.evaluate(expression)) return
+    await browser.pause(100)
   }
-  throw new Error('Timed out: ' + expression + '\n' + await b.evaluate('document.body.innerText'))
+  throw new Error('Timed out: ' + expression + '\n' + await browser.evaluate('document.body.innerText'))
 }
 const text = value => wait('document.body.innerText.includes(' + JSON.stringify(value) + ')')
 async function button(label, scope = 'body') {
@@ -27,8 +27,8 @@ async function button(label, scope = 'body') {
   await wait('Boolean(' + element + ')')
   await b.evaluate(`(()=>{const button=${element};button.focus();button.click()})()`)
 }
-async function response(endpoint, body) {
-  return b.evaluate(`(async()=>{
+async function response(endpoint, body, browser = b) {
+  return browser.evaluate(`(async()=>{
     const body=${JSON.stringify(body)}, headers={}
     if(body!==undefined){
       const csrf=await(await fetch('/api/auth/csrf')).json()
@@ -44,16 +44,52 @@ async function api(endpoint, body) {
   assert.ok(result.status >= 200 && result.status < 300, endpoint + ': ' + JSON.stringify(result.data))
   return result.data
 }
-async function login(email, secret) {
-  await b.navigate('/login')
-  await api('/auth/logout', {})
-  await b.evaluate('window.beforeTenancyLoginReload = true')
-  await b.send('Page.reload')
-  await wait('!window.beforeTenancyLoginReload && Boolean(document.querySelector("form[aria-label=\\\"Sign in to your account\\\"] input[name=email]"))')
-  await b.fill('input[name=email]', email)
-  await b.fill('input[name=password]', secret)
-  await b.submit('form[aria-label="Sign in to your account"]')
-  await wait('!location.hash.endsWith("/login") && Boolean(document.querySelector(".admin-heading,.resident-page-heading"))')
+async function login(email, secret, browser = b) {
+  await browser.navigate('/login')
+  assert.equal((await response('/auth/logout', {}, browser)).status, 204)
+  await browser.reload()
+  await wait('Boolean(document.querySelector("input[name=email]:enabled"))', browser)
+  await browser.fill('input[name=email]', email)
+  await browser.fill('input[name=password]', secret)
+  await browser.submit('form[aria-label="Sign in to your account"]')
+  await wait('!location.hash.endsWith("/login") && Boolean(document.querySelector(".admin-heading,.resident-page-heading,.tenancy-ended-card"))', browser)
+}
+
+async function privateResidentBrowser() {
+  const debug = process.env.UI_DEBUG || 'http://127.0.0.1:9227'
+  const { webSocketDebuggerUrl } = await (await fetch(debug + '/json/version')).json()
+  const socket = new WebSocket(webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject })
+  let id = 0
+  function command(method, params = {}) {
+    const commandId = ++id
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { socket.removeEventListener('message', receive); reject(Error(method + ' timed out')) }, 10000)
+      function receive(event) {
+        const result = JSON.parse(event.data)
+        if (result.id !== commandId) return
+        clearTimeout(timer)
+        socket.removeEventListener('message', receive)
+        if (result.error) reject(Error(result.error.message))
+        else resolve(result.result)
+      }
+      socket.addEventListener('message', receive)
+      socket.send(JSON.stringify({ id: commandId, method, params }))
+    })
+  }
+  const { browserContextId } = await command('Target.createBrowserContext')
+  try {
+    const { targetId } = await command('Target.createTarget', { url: 'about:blank', browserContextId })
+    const targets = await (await fetch(debug + '/json/list')).json()
+    const browser = await browserChecks('live-tenancy/resident', targets.find(target => target.id === targetId))
+    return { browser, close: async () => {
+      await browser.close()
+      try { await command('Target.disposeBrowserContext', { browserContextId }) } finally { socket.close() }
+    } }
+  } catch (error) {
+    try { await command('Target.disposeBrowserContext', { browserContextId }) } finally { socket.close() }
+    throw error
+  }
 }
 async function fit() {
   assert.equal(await b.evaluate('document.documentElement.scrollWidth>innerWidth+1'), false)
@@ -172,54 +208,82 @@ try {
     assert.equal((await api('/owner/bills')).find(row => row.id === bill.id).room_label,oldRoom.label)
   })
 
-  await b.check('Move-out releases the slot and former residents can report the final bill and open receipts', async () => {
-    await b.viewport(390)
-    await button('End tenancy')
-    await text('Outstanding bills')
-    await text('Guests still inside')
-    await fit()
-    await b.screenshot('390-move-out')
-    await b.fill('dialog textarea[name=reason]','Move-out confirmed with the resident')
-    await b.click('dialog input[type=checkbox]')
-    await button('Confirm end tenancy','dialog')
-    await text('Tenancy ended. The room slot was released.')
-    assert.equal((await api('/public/rooms/' + newRoom.id)).available,1)
-    await login(newEmail,password)
-    await text('Posted bills')
-    assert.deepEqual(await b.evaluate('[...document.querySelectorAll(".resident-nav a")].map(a=>a.hash)'),['#/resident/payments'])
-    await b.navigate('/resident/maintenance')
-    await text('Posted bills')
-    assert.equal(await b.evaluate('location.hash'),'#/resident/payments')
-    await b.send('Page.reload')
-    await text('Posted bills')
-    await fit()
-    await b.screenshot('390-former-payments')
-    await button('Report a payment')
-    await b.fill('dialog select[name=method]','GCASH')
-    await b.fill('dialog input[name=reference]','Moveout-' + stamp)
-    await button('Submit payment report','dialog')
-    await text('Waiting for verification')
-    const pending = (await api('/resident/payments')).find(payment => payment.bill_id === bill.id)
-    assert.ok(pending)
-    await login(owner,ownerPassword)
-    assert.equal((await response('/owner/bills',{ applicationId: app, period: '2026-09', dueDate: '2026-09-10' })).status,404)
-    await b.navigate('/admin/payments/approvals')
-    await wait('Boolean(document.querySelector(".payment-queue-toolbar input"))')
-    await b.fill('.payment-queue-toolbar input','Moveout-' + stamp)
-    await button('Review payment')
-    await wait('Boolean(document.querySelector("dialog .payment-verification input"))')
-    await b.click('dialog .payment-verification input')
-    await button('Approve payment','dialog')
-    await wait('!document.querySelector("dialog[open]")')
-    await login(newEmail,password)
-    const receipt = '/resident/payments/receipt/' + pending.id
-    await b.navigate(receipt)
-    await text('Payment acknowledgment')
-    await text('Moveout-' + stamp)
-    await fit()
-    await b.screenshot('390-former-receipt')
-    await b.send('Page.reload')
-    await text('Moveout-' + stamp)
+  await b.check('Move-out revokes an open resident session and preserves owner billing', async () => {
+    const { browser: residentPage, close } = await privateResidentBrowser()
+    try {
+      await login(newEmail, password, residentPage)
+      await residentPage.navigate('/resident/payments')
+      await wait('document.body.innerText.includes("Posted bills")', residentPage)
+      assert.equal((await response('/resident/bills', undefined, residentPage)).data[0].id, bill.id)
+
+      const report = await response('/resident/payments', {
+        billId: bill.id, requestKey: crypto.randomUUID(), amount: 500, method: 'GCASH',
+        paymentDate: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(new Date()),
+        reference: 'Moveout-' + stamp,
+      }, residentPage)
+      assert.equal(report.status, 200)
+      const receipt = '/resident/payments/receipt/' + report.data.id
+      await api('/owner/payments/' + report.data.id + '/approve', { verified: true, expectedBalance: bill.balance })
+      await residentPage.navigate(receipt)
+      await wait('document.body.innerText.includes("Payment acknowledgment") && document.body.innerText.includes("Moveout-")', residentPage)
+      await residentPage.route('/resident/payments')
+      await wait('!!document.querySelector(".billing-overview")', residentPage)
+
+      await b.viewport(390)
+      await button('End tenancy')
+      await text('Outstanding bills')
+      await text('Guests still inside')
+      await fit()
+      await b.screenshot('390-move-out')
+      await b.fill('dialog textarea[name=reason]','Move-out confirmed with the resident')
+      await b.click('dialog input[type=checkbox]')
+      await button('Confirm end tenancy','dialog')
+      await text('Tenancy ended. The room slot was released.')
+      await wait('location.hash === "#/account/tenancy-ended" && !!document.querySelector(".tenancy-ended-card")', residentPage, 75)
+      assert.equal(await residentPage.evaluate('!!document.querySelector(".billing-overview,.resident-nav")'), false)
+      assert.equal(await residentPage.evaluate('document.activeElement.id'), 'tenancy-ended-title')
+      await residentPage.contains('Upper room')
+      assert.match(await residentPage.evaluate('document.querySelector("time").dateTime'), /^\d{4}-\d{2}-\d{2}T/)
+      assert.equal(await residentPage.evaluate('document.body.innerText.includes("Move-out confirmed")'), false)
+      for (const width of [1440, 768, 390]) {
+        await residentPage.viewport(width)
+        assert.equal(await residentPage.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth'), false)
+        await residentPage.screenshot(width + '-tenancy-ended')
+      }
+      await residentPage.tab()
+      assert.equal(await residentPage.evaluate('document.activeElement.textContent.trim()'), 'Sign out')
+      for (const endpoint of ['/resident/bills', '/resident/payments', '/resident/payments/' + report.data.id + '/receipt', '/resident/payments/' + report.data.id + '/proof']) {
+        assert.equal((await response(endpoint, undefined, residentPage)).status, 403)
+      }
+      assert.equal((await response('/resident/payments', { billId: bill.id }, residentPage)).status, 403)
+      for (const oldRoute of [receipt, '/resident/maintenance', '/account/status']) {
+        await residentPage.route(oldRoute)
+        await wait('location.hash === "#/account/tenancy-ended"', residentPage)
+      }
+      await residentPage.evaluate('history.back()')
+      await wait('location.hash === "#/account/tenancy-ended"', residentPage)
+      await residentPage.evaluate('history.forward()')
+      await wait('location.hash === "#/account/tenancy-ended"', residentPage)
+      await residentPage.reload()
+      await wait('!!document.querySelector(".tenancy-ended-card")', residentPage)
+      await login(newEmail, password, residentPage)
+      assert.equal(await residentPage.evaluate('location.hash'), '#/account/tenancy-ended')
+
+      assert.equal((await api('/public/rooms/' + newRoom.id)).available, 1)
+      assert.equal((await api('/owner/bills')).find(row => row.id === bill.id).balance, 2000)
+      assert.equal((await api('/owner/payments/' + report.data.id + '/receipt')).reference, 'Moveout-' + stamp)
+      assert.equal((await response('/owner/bills', { applicationId: app, period: '2026-09', dueDate: '2026-09-10' })).status, 404)
+
+      const listing = await api('/public/rooms/' + newRoom.id)
+      const reapply = await response('/public/accounts/signup', {
+        email: newEmail, fullName: 'Returning resident', contact: '09171234567',
+        propertyId: property.id, roomId: newRoom.id, roomVersion: listing.terms_version, acceptedTerms: true,
+      }, residentPage)
+      assert.equal(reapply.status, 200)
+      await login(newEmail, password, residentPage)
+      assert.equal(await residentPage.evaluate('location.hash'), '#/account/status')
+      await residentPage.finish()
+    } finally { await close() }
   })
   await b.finish()
 } finally { await b.close() }

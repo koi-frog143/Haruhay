@@ -2,33 +2,38 @@ import { Fragment, useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError } from '../features/auth/registrationApi'
 import {
-  ensureWorkspaceSession, getWorkspaceSession, hasActiveStay, hasEndedStay, hasPendingApplication,
-  subscribeWorkspaceSession,
+  ensureWorkspaceSession, getWorkspaceSession, hasActiveStay, recheckResidentAccess, residentAccessKey,
+  subscribeWorkspaceSession, tenancyEndedRoute, workspaceHome,
 } from './workspaceSession'
 import type { WorkspaceSession } from './workspaceSession'
+import LoadingSkeleton from '../shared/LoadingSkeleton'
+import WorkspaceBrand from '../shared/WorkspaceBrand'
+import { replaceRouteImmediately } from '../shared/navigationTiming'
 
-export type WorkspaceKind = 'account' | 'admin' | 'resident' | 'resident-billing' | 'guard' | 'technician'
+export type WorkspaceKind = 'account' | 'admin' | 'resident' | 'tenancy-ended' | 'guard' | 'technician'
 
-function workspaceRedirect({ account, applications }: WorkspaceSession, kind: WorkspaceKind, route: string) {
+function skeletonForRoute(route: string) {
+  const path = route.split('?')[0].split('/').filter(Boolean)
+  const last = path.at(-1)
+  if (last === 'dashboard' || path.length === 1) return 'dashboard'
+  return path.length > 3 || last === 'tenancy-ended' ? 'detail' : 'list'
+}
+
+function workspaceRedirect(workspace: WorkspaceSession, kind: WorkspaceKind, route: string) {
+  const { account, applications } = workspace
   const owner = account.role === 'OWNER'
+  const home = workspaceHome(workspace)
   if (account.role === 'GUARD' && kind !== 'guard') return '#/guard/logbook'
   if (account.role === 'TECHNICIAN' && kind !== 'technician') return '#/technician/jobs'
-  if (kind === 'guard' && account.role !== 'GUARD') return owner ? '#/admin/logbook' : '#/account/status'
-  if (kind === 'technician' && account.role !== 'TECHNICIAN') return owner ? '#/admin/maintenance' : '#/account/status'
-  if (kind === 'admin' && !owner) return '#/account/status'
-
-  const activeStay = hasActiveStay(applications)
-  const endedStay = hasEndedStay(applications)
+  if (kind === 'guard' && account.role !== 'GUARD') return owner ? '#/admin/logbook' : home
+  if (kind === 'technician' && account.role !== 'TECHNICIAN') return owner ? '#/admin/maintenance' : home
+  if (kind === 'admin' && !owner) return home
+  if (kind === 'tenancy-ended') return home === tenancyEndedRoute ? null : home
+  if (kind === 'account' && !owner && home === tenancyEndedRoute) return home
   if (kind === 'account' && !owner && route.split('?')[0] === '#/account/status') {
-    if (activeStay) return '#/resident/dashboard'
-    if (endedStay && !hasPendingApplication(applications)) return '#/resident/payments'
+    return home === '#/account/status' ? null : home
   }
-  if (kind === 'resident' || kind === 'resident-billing') {
-    if (owner) return '#/admin/dashboard'
-    if (!activeStay && !(kind === 'resident-billing' && endedStay)) {
-      return endedStay ? '#/resident/payments' : '#/account/status'
-    }
-  }
+  if (kind === 'resident' && (owner || !hasActiveStay(applications))) return home
   return null
 }
 
@@ -37,12 +42,13 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
   const [checked, setChecked] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const resident = workspace?.account.role === 'APPLICANT'
   const redirect = workspace
     ? workspaceRedirect(workspace, kind, route)
     : checked && !error && kind !== 'account' ? '#/login' : null
 
   useEffect(() => {
-    if (redirect) window.location.replace(redirect)
+    if (redirect) replaceRouteImmediately(redirect)
   }, [redirect])
 
   useEffect(() => {
@@ -59,10 +65,14 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
       })
     }
     check()
-    window.addEventListener('focus', check)
+    const onFocus = () => {
+      check()
+      void recheckResidentAccess().catch(() => {})
+    }
+    window.addEventListener('focus', onFocus)
     return () => {
       active = false
-      window.removeEventListener('focus', check)
+      window.removeEventListener('focus', onFocus)
     }
   }, [attempt])
 
@@ -72,7 +82,11 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
     setAttempt(value => value + 1)
   }
 
-  if (redirect || (!workspace && !checked)) return <main className="onboarding-loading" role="status">Loading your workspace…</main>
+  if (redirect) return null
+  if (!workspace && !checked) return <main className="workspace-initial-loading">
+    <header><WorkspaceBrand /></header>
+    <LoadingSkeleton variant={skeletonForRoute(route)} heading label="Loading your workspace" />
+  </main>
   if (error && !workspace) return <main className="registration-shell">
     <p role="alert">{error}</p>
     <button type="button" className="admin-secondary" onClick={retry}>Try again</button>
@@ -82,6 +96,6 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
     {error && <aside className="ux-status" data-tone="warning" role="status">
       {error} <button type="button" className="admin-secondary" onClick={retry}>Retry refresh</button>
     </aside>}
-    <Fragment key={workspace?.account.id ?? 'signed-out'}>{children}</Fragment>
+    <Fragment key={workspace ? workspace.account.id + (resident ? ':' + residentAccessKey(workspace.applications) : '') : 'signed-out'}>{children}</Fragment>
   </>
 }

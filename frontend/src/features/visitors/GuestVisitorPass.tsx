@@ -1,3 +1,5 @@
+import NavigationRegion from '../../shared/NavigationRegion'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../auth/registrationApi'
 import { philippineTime, visitLabels } from './visitorApi'
@@ -20,7 +22,7 @@ export function VisitorPassCard({ pass }: { pass: GuestPass }) {
   }, [token])
   return <div className="visitor-pass">
     {token && (image?.token === token ? <img src={image.url} width="256" height="256" alt="Haruhay visitor QR pass" />
-      : <p role={failed ? 'alert' : 'status'}>{failed ? 'Unable to display the QR. Reload this page or ask the front desk to find your visit.' : 'Loading QR code…'}</p>
+      : failed ? <p role="alert">{'Unable to display the QR. Reload this page or ask the front desk to find your visit.'}</p> : <LoadingSkeleton variant="detail" label="Loading QR code" />
     )}
     <h2>{pass.propertyName}</h2>
     {pass.status && <span className={'visitor-status state-' + pass.status.toLowerCase()} role="status">{visitLabels[pass.status]}</span>}
@@ -103,7 +105,7 @@ export function LiveGuestPass({ shareToken }: { shareToken: string }) {
     {error && <div role="alert"><p>{error.message}</p>{error.unavailable
       ? <p>Ask your host whether the visit is still planned and request their latest link.</p>
       : <button className="admin-secondary" onClick={() => { setError(undefined); setRetry(attempt => attempt + 1) }}>Try again</button>}</div>}
-    {!pass && !error && <p role="status">Opening your visitor pass…</p>}
+    {!pass && !error && <LoadingSkeleton variant="detail" label="Opening your visitor pass" />}
   </>
 }
 
@@ -115,9 +117,11 @@ export default function GuestVisitorPass({ shareToken }: { shareToken: string })
   }, [])
   return <main className="visitor-guest-page">
     <header><WorkspaceBrand /><span>Guest pass</span></header>
+    <NavigationRegion variant="detail" label="Opening your visitor pass" className="navigation-guest">
     <section className="visitor-card" aria-labelledby="guest-pass-title">
       <h1 id="guest-pass-title" className="visually-hidden">Visitor pass</h1>
       <LiveGuestPass key={shareToken} shareToken={shareToken} />
     </section>
+    </NavigationRegion>
   </main>
 }

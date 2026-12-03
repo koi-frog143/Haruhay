@@ -1,3 +1,4 @@
+import NavigationRegion from '../../shared/NavigationRegion'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import HoldingWorkspace from './HoldingWorkspace'
@@ -5,6 +6,7 @@ import ResidentDialog from '../../shared/ResidentDialog'
 import { AdminHeading, AdminMetrics } from '../owner/AdminUI'
 import { getResident } from '../owner/residentsData'
 import { useWorkspaceData } from '../../shared/workspaceStore'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { HOLDING_CATEGORIES, getHoldingResidents, HOLDING_SLOTS, getHoldingState, useHoldingState } from './holdingData'
 import type { HoldingItem, ResidentId } from './holdingData'
 import { api, ApiError } from '../auth/registrationApi'
@@ -66,12 +68,13 @@ function Status({ item }: { item: HoldingItem }) {
 }
 
 export default function HoldingStation({ admin = false }: { admin?: boolean }) {
-  const { state, loadError, refresh } = useHoldingState()
+  const { state, loadError, loading, refresh } = useHoldingState()
   const residents = useWorkspaceData(getHoldingResidents)
   const itemRoom = (item: HoldingItem) => item.room || residents[item.residentId]?.room || '—'
   const [registerOpen, setRegisterOpen] = useState(false)
   const [registrationResidentId, setRegistrationResidentId] = useState('')
   const [tab, setTab] = useState<Tab>('records')
+  const [tabStep, setTabStep] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const [notice, setNotice] = useState('')
@@ -254,6 +257,7 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
       </header> : <AdminHeading eyebrow="DELIVERIES AND SAFEKEEPING" title="Holding station management" description="Know what arrived, where it is stored, and who collected it." action={<button className="admin-primary" onClick={() => { setError(''); setRegistrationResidentId(''); setRegisterOpen(true) }}>Register package</button>} />}
       {loadError && <div className="hs-error" role="alert">{loadError} <button className="hs-button" type="button" onClick={() => void refresh().catch(() => {})}>Try again</button></div>}
 
+      {loading ? <LoadingSkeleton variant="dashboard" label="Loading packages" /> : <>
       {!admin ? <section className="hs-hero" aria-label="Holding station summary">
         <img src={asset('holding-box-hero.svg')} width="39" height="39" alt="" />
         <div><h2>{loadError ? 'Pickup status unavailable' : ready.length ? 'Pick up at the front desk' : 'Nothing waiting right now'}</h2>
@@ -277,7 +281,8 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
           {collected.length ? collected.slice(0, 3).map(item => <article className="hs-card hs-collected-card" key={item.id}><div><h3>{item.description}</h3><span className="hs-tag hs-collected">Collected {item.claimed}</span></div><p>{item.code} • {itemRoom(item)} • Front desk</p></article>) : <p className="hs-empty">Nothing collected yet.</p>}
         </section>
       </> : <>
-        <nav className="hs-tabs" aria-label="Front desk sections">{([['records', 'Holding records'], ['inquiry', 'Walk-in inquiries']] as const).map(([id, title]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); setError('') }}>{title}</button>)}</nav>
+        <nav className="hs-tabs" aria-label="Front desk sections">{([['records', 'Holding records'], ['inquiry', 'Walk-in inquiries']] as const).map(([id, title]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { if (tab !== id) { setTab(id); setTabStep(step => (step ?? 0) + 1); setError('') } }}>{title}</button>)}</nav>
+        <NavigationRegion step={tabStep} variant={tab === 'records' ? 'list' : 'detail'} label={tab === 'records' ? 'Loading holding records' : 'Loading walk-in inquiries'}>
         {error && !modal && !registerOpen && <p className="hs-error" role="alert">{error}</p>}
         {tab === 'records' && <>
           <div className="hs-toolbar"><label>Find a package<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Code, item, resident or tracking number" /></label><label>Status<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All statuses</option><option value="Ready">Ready for pickup</option><option value="Claimed">Collected</option></select></label><button type="button" className="hs-button hs-primary" onClick={() => { setRegistrationResidentId(''); recordFeedback.reset(); setRegisterOpen(true); setError('') }}>Record held item</button></div>
@@ -300,6 +305,8 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
           {matches !== null && <section aria-label="Inquiry results" aria-live="polite"><p className={matchItems.length ? 'hs-success' : 'hs-warning'}>{matchItems.length ? matchItems.length + ' matching item' + (matchItems.length === 1 ? '' : 's') + ' ready for pickup.' : 'No matching items are ready for pickup. Check the resident or tracking number.'}</p>{matchItems.map(item => <article className="hs-card hs-match" key={item.id}><div><h3>{item.description}</h3><p>{item.code} • {residentName(item.residentId)} • {itemRoom(item)} • Shelf {item.slot}</p></div><button className="hs-button hs-primary" type="button" onClick={() => open({ mode: 'release', id: item.id })}>Release</button></article>)}</section>}
           <div className="hs-section-heading"><h2>Inquiry log</h2></div><div className="hs-table-wrap"><table className="hs-table"><caption className="hs-sr-only">Walk-in inquiry log</caption><thead><tr><th>Time</th><th>Visitor</th><th>ID</th><th>Looking for</th><th>Purpose</th><th>Result</th></tr></thead><tbody>{state.inquiries.map(entry => <tr key={entry.id}><td>{entry.time}</td><td>{entry.name}</td><td>{entry.identity}</td><td>{entry.lookingFor}</td><td>{entry.purpose}</td><td>{entry.result}</td></tr>)}{!state.inquiries.length && <tr><td colSpan={6} className="hs-empty">No inquiries yet.</td></tr>}</tbody></table></div>
         </>}
+        </NavigationRegion>
+      </>}
       </>}
       {admin && registerOpen && <ResidentDialog title="Register a package" eyebrow="HOLDING STATION" busy={busy} onClose={() => { setRegisterOpen(false); setRegistrationResidentId(''); setError('') }}>{error && <p className="hs-error" role="alert">{error}</p>}{recordForm}</ResidentDialog>}
       {modal && <ResidentDialog className="hs-dialog" busy={busy} onClose={() => { setModal(null); setError('') }} footerNote="" title={modal.mode === 'all' ? 'All items ready for pickup' : modal.mode === 'history' ? 'Collection history' : modal.mode === 'delete' ? 'Delete this record?' : modal.mode === 'release' ? 'Release held item' : modal.mode === 'edit' ? 'Edit holding record' : modal.mode === 'pickup' ? 'Pickup details' : 'Holding record details'}>

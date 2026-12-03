@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import type { FormEvent } from 'react'
 import { AdminHeading, AdminIcon, AdminStatus } from '../owner/AdminUI'
 import ResidentDialog from '../../shared/ResidentDialog'
@@ -33,9 +34,9 @@ export default function LiveMaintenanceDetail({ id, role, setNotice }: { id: str
       if (active) { setTicket(value); setLoadError('') }
     }).catch(error => {
       if (active) {
-        setTicket(undefined)
-        setLoadError(error instanceof ApiError && [400, 403, 404].includes(error.status)
-          ? 'This ticket is unavailable or you no longer have access.' : maintenanceError(error))
+        const unavailable = error instanceof ApiError && [400, 401, 403, 404].includes(error.status)
+        if (unavailable) setTicket(undefined)
+        setLoadError(unavailable ? 'This ticket is unavailable or you no longer have access.' : maintenanceError(error))
       }
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -44,8 +45,11 @@ export default function LiveMaintenanceDetail({ id, role, setNotice }: { id: str
   function reload() { setLoading(true); setRefresh(value => value + 1) }
   return <>
     <a className="maintenance-back" href={ticketPath(role)}>← {role === 'technician' ? 'My jobs' : 'Back to maintenance'}</a>
-    {loading ? <p role="status">Loading ticket…</p> : ticket
-      ? <TicketContent ticket={ticket} role={role} reload={reload} setNotice={setNotice} />
+    {ticket ? <>
+      {loadError && <p className="ux-status" data-tone="error" role="alert">{loadError} <button type="button" className="admin-secondary" onClick={reload} disabled={loading}>Retry</button></p>}
+      <div aria-busy={loading}><TicketContent ticket={ticket} role={role} reload={reload} setNotice={setNotice} /></div>
+    </>
+      : loading ? <LoadingSkeleton variant="detail" heading label="Loading ticket" />
       : <section className="admin-panel"><h1>Maintenance ticket</h1><p role="alert">{loadError || 'Ticket not found.'}</p><button className="admin-secondary" onClick={reload}>Retry</button></section>}
   </>
 }

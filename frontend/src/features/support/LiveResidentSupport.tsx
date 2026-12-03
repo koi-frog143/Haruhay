@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AdminStatus } from '../owner/AdminUI'
@@ -66,7 +67,7 @@ function ResidentRequests({ onOpen }: { onOpen: (id: string) => void }) {
   return <div className="registration-form">
     {error ? <div className="ux-status" data-tone="error" role="alert">
       <p>{error}</p><button type="button" className="admin-secondary" onClick={refresh}>Retry</button>
-    </div> : !requests ? <p role="status">Loading your requests…</p> : <>
+    </div> : !requests ? <LoadingSkeleton variant="list" label="Loading your requests" /> : <>
       <button type="button" className="admin-secondary support-refresh" onClick={refresh}>Refresh requests</button>
       {requests.length ? <ul className="dialog-list">{requests.map(request => <li key={request.id}>
         <div className="support-summary">

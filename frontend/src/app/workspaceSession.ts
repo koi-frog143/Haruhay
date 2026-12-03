@@ -8,14 +8,14 @@ export type MonthlyBill = {
 }
 import { api, ApiError } from '../features/auth/registrationApi'
 import { clearVisitorRecords, loadVisitorRecords } from '../features/visitors/visitorApi'
-import { refreshMaintenance } from '../features/maintenance/maintenanceApi'
+import { clearMaintenanceRecords, refreshMaintenance } from '../features/maintenance/maintenanceApi'
 import type { Account, Admission, Property, Room } from '../features/auth/registrationApi'
 import { paymentPath } from '../features/billing/paymentApi'
 import type { billStatus, Collections, Payment } from '../features/billing/paymentApi'
 
 export type WorkspaceSession = {
   account: Account; applications: Admission[]; properties: Property[]; rooms: Room[]; bills: MonthlyBill[]
-  payments: Payment[]; collections: Collections | null; paymentError: string
+  payments: Payment[]; collections: Collections | null; paymentError: string; billingLoading: boolean
 }
 let session: WorkspaceSession | null = null
 let sessionGeneration = 0
@@ -34,9 +34,23 @@ export function subscribeWorkspaceSession(listener: () => void) {
   }
 }
 export function hasActiveStay(applications: Admission[]) { return applications.some(a => a.tenancy_status === 'ACTIVE') }
-export function hasEndedStay(applications: Admission[]) { return applications.some(a => a.tenancy_status === 'ENDED') }
+export function latestEndedStay(applications: Admission[]) {
+  return applications.filter(item => item.tenancy_status === 'ENDED' && item.tenancy_end_kind !== 'TRANSFER')
+    .sort((left, right) => Date.parse(right.tenancy_ended_at ?? '1970-01-01') - Date.parse(left.tenancy_ended_at ?? '1970-01-01'))[0]
+}
 export function hasPendingApplication(applications: Admission[]) {
   return applications.some(a => ['AWAITING_EMAIL', 'PENDING_APPROVAL', 'CORRECTIONS_REQUESTED'].includes(a.status))
+}
+export function residentAccessKey(applications: Admission[]) {
+  return applications.filter(item => item.tenancy_status === 'ACTIVE').map(item => item.tenancy_id ?? item.id).sort().join(',')
+}
+export const tenancyEndedRoute = '#/account/tenancy-ended'
+export function workspaceHome({ account, applications }: WorkspaceSession) {
+  if (account.role === 'OWNER') return '#/admin/dashboard'
+  if (account.role === 'GUARD') return '#/guard/logbook'
+  if (account.role === 'TECHNICIAN') return '#/technician/jobs'
+  if (hasActiveStay(applications)) return '#/resident/dashboard'
+  return !hasPendingApplication(applications) && latestEndedStay(applications) ? tenancyEndedRoute : '#/account/status'
 }
 export function workspaceStorageKey(key: string) { return 'haruhay-live-ui-v1:' + (session?.account.id || 'guest') + ':' + key }
 function notifyWorkspaceChanged() {
@@ -48,9 +62,9 @@ export function ensureWorkspaceSession() {
   return loadWorkspaceSession()
 }
 
-export function loadWorkspaceSession(account?: Account) {
+export function loadWorkspaceSession(account?: Account, knownAdmissions?: Admission[]) {
   const version = ++sessionGeneration
-  const request = fetchWorkspaceSession(version, account).catch(error => {
+  const request = fetchWorkspaceSession(version, account, knownAdmissions).catch(error => {
     if (version === sessionGeneration && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       clearWorkspaceSession()
     }
@@ -62,18 +76,37 @@ export function loadWorkspaceSession(account?: Account) {
   return request
 }
 
-async function fetchWorkspaceSession(version: number, account?: Account) {
-  const billingAtStart = billingGeneration
+async function fetchWorkspaceSession(version: number, account?: Account, knownAdmissions?: Admission[]) {
   const identity = account || await api<Account>('/account')
   const owner = identity.role === 'OWNER'
   const staff = identity.role === 'GUARD' || identity.role === 'TECHNICIAN'
   const [applications, properties, rooms] = await Promise.all([
-    staff ? Promise.resolve([]) : api<Admission[]>(owner ? '/owner/admissions' : '/account/admissions'),
+    staff ? Promise.resolve([]) : knownAdmissions ?? api<Admission[]>(owner ? '/owner/admissions' : '/account/admissions'),
     owner ? api<Property[]>('/owner/properties') : Promise.resolve([]),
     owner ? api<Room[]>('/owner/rooms') : Promise.resolve([]),
   ])
   const activeStay = hasActiveStay(applications)
-  const hasBilling = owner || (!staff && (activeStay || hasEndedStay(applications)))
+  const hasBilling = owner || (!staff && activeStay)
+  const base: WorkspaceSession = {
+    account: identity, applications, properties, rooms, bills: [], payments: [], collections: null,
+    paymentError: '', billingLoading: hasBilling,
+  }
+  if (version !== sessionGeneration) return base
+  const current = session
+  const accountChanged = current?.account.id !== identity.id || current.account.role !== identity.role
+  const residentAccessChanged = current && !accountChanged && identity.role === 'APPLICANT'
+    && residentAccessKey(current.applications) !== residentAccessKey(applications)
+  if (accountChanged || residentAccessChanged) {
+    if (residentAccessChanged) {
+      billingGeneration++
+      clearVisitorRecords()
+    }
+    session = base
+    if (residentAccessChanged) clearMaintenanceRecords()
+    notifyWorkspaceChanged()
+  }
+  const billingAtStart = billingGeneration
+  const maintenanceReady = owner || identity.role === 'TECHNICIAN' || activeStay ? refreshMaintenance() : Promise.resolve()
   const role = owner ? 'owner' : 'resident'
   const [billsResult, paymentsResult, collectionsResult] = await Promise.allSettled([
     hasBilling ? api<MonthlyBill[]>('/' + role + '/bills') : Promise.resolve([]),
@@ -87,7 +120,7 @@ async function fetchWorkspaceSession(version: number, account?: Account) {
     }
   }
   const next: WorkspaceSession = {
-    account: identity, applications, properties, rooms,
+    ...base, billingLoading: false,
     bills: billsResult.status === 'fulfilled' ? billsResult.value : [],
     payments: paymentsResult.status === 'fulfilled' ? paymentsResult.value : [],
     collections: collectionsResult.status === 'fulfilled' ? collectionsResult.value : null,
@@ -96,25 +129,35 @@ async function fetchWorkspaceSession(version: number, account?: Account) {
   }
   if (version !== sessionGeneration) return next
   const previous = session
-  const accountChanged = previous?.account.id !== identity.id || previous.account.role !== identity.role
-  if (!activeStay && !owner && !staff) clearVisitorRecords()
   // A payment action can refresh the ledger while this background request is in flight.
-  const updated = previous && !accountChanged && billingGeneration !== billingAtStart
+  const updated = hasBilling && previous?.account.id === identity.id && !previous.billingLoading && billingGeneration !== billingAtStart
     ? { ...next, bills: previous.bills, payments: previous.payments, collections: previous.collections, paymentError: previous.paymentError }
     : next
   session = updated
   lastWorkspaceLoad = Date.now()
-  if (accountChanged) notifyWorkspaceChanged()
   window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
   await Promise.all([
     owner || activeStay ? loadVisitorRecords().catch(() => null) : Promise.resolve(),
-    owner || identity.role === 'TECHNICIAN' || activeStay ? refreshMaintenance() : Promise.resolve(),
+    maintenanceReady,
   ])
   return updated
 }
+export async function recheckResidentAccess() {
+  const workspace = session
+  const version = sessionGeneration
+  if (workspace?.account.role !== 'APPLICANT' || !hasActiveStay(workspace.applications)) return
+  let applications: Admission[]
+  try { applications = await api<Admission[]>('/account/admissions') }
+  catch (error) {
+    if (version === sessionGeneration && error instanceof ApiError && error.status === 401) clearWorkspaceSession()
+    return
+  }
+  if (version !== sessionGeneration || residentAccessKey(applications) === residentAccessKey(workspace.applications)) return
+  await loadWorkspaceSession(workspace.account, applications)
+}
 export async function refreshPaymentRecords() {
   const workspace = getWorkspaceSession()
-  if (!workspace) return
+  if (!workspace || (workspace.account.role !== 'OWNER' && !hasActiveStay(workspace.applications))) return
   const version = sessionGeneration
   const request = ++billingGeneration
   const role = workspace.account.role === 'OWNER' ? 'owner' : 'resident'
@@ -125,12 +168,12 @@ export async function refreshPaymentRecords() {
       role === 'owner' ? api<Collections>('/owner/payment-collections') : Promise.resolve(null),
     ])
     if (version === sessionGeneration && request === billingGeneration && session?.account.id === workspace.account.id) {
-      session = { ...session, bills, payments, collections, paymentError: '' }
+      session = { ...session, bills, payments, collections, paymentError: '', billingLoading: false }
       window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
     }
   } catch (error) {
     if (version === sessionGeneration && request === billingGeneration && session?.account.id === workspace.account.id) {
-      session = { ...session, paymentError: 'Some billing records could not be refreshed. Try again.' }
+      session = { ...session, paymentError: 'Some billing records could not be refreshed. Try again.', billingLoading: false }
       window.dispatchEvent(new Event('haruhay-workspace-data-updated'))
     }
     throw error
@@ -152,14 +195,14 @@ export function clearWorkspaceSession() {
 }
 export function workspaceResident() {
   const account = session?.account
-  const stay = session?.applications.find(a => a.tenancy_status === 'ACTIVE') ?? session?.applications.find(a => a.tenancy_status === 'ENDED')
+  const stay = session?.applications.find(a => a.tenancy_status === 'ACTIVE')
   return { id: account?.id ?? '', fullName: account?.full_name || '', email: account?.email || '', mobile: account?.contact || '',
     property: stay?.property_name || '', room: stay?.room_label || '', moveIn: stay?.tenancy_started_at?.slice(0, 10) || '', status: stay?.tenancy_status === 'ACTIVE' ? 'Active' as const : 'Inactive' as const,
     verified: account?.email_verified || false, paymentReminders: true, maintenanceUpdates: true, communityAnnouncements: true }
 }
 export function workspaceResidents() {
   if (!session) return []
-  if (session.account.role !== 'OWNER') return hasActiveStay(session.applications) || hasEndedStay(session.applications) ? [workspaceResident()] : []
+  if (session.account.role !== 'OWNER') return hasActiveStay(session.applications) ? [workspaceResident()] : []
   return session.applications.filter(a => a.tenancy_id).map(a => ({
     ...workspaceResident(), id: a.id, fullName: a.full_name, email: a.email, mobile: a.contact,
     property: a.property_name, room: a.room_label || '', moveIn: a.tenancy_started_at?.slice(0, 10) || '', status: a.tenancy_status === 'ACTIVE' ? 'Active' as const : 'Inactive' as const, verified: a.email_verified,
