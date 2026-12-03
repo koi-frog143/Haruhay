@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PublicHeader } from '../auth/PublicHeader'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import NavigationRegion from '../../shared/NavigationRegion'
 import type { Property } from '../auth/registrationApi'
 import type { RoomTerms } from './RoomFlow'
 import { publicRoomHref, usePublicRoomData } from './publicRoomData'
@@ -30,6 +32,7 @@ export default function PublicRoomPages({ query }: { query: URLSearchParams }) {
 
   return <div className="public-rooms">
     <PublicHeader page="rooms" />
+    <NavigationRegion variant={roomId ? 'detail' : 'list'} label={roomId ? 'Loading room details' : 'Loading room listings'} className="navigation-public-rooms">
     {roomId ? <main className="public-room-layout public-room-detail" data-design-node="176:118">
       <a href={publicRoomHref(property, type)} className="ux-quiet">Back to rooms</a>
       {room ? <div className="public-room-detail-grid">
@@ -55,15 +58,15 @@ export default function PublicRoomPages({ query }: { query: URLSearchParams }) {
           </section>
         </section>
         <RoomCosts room={room} type={type} />
-      </div> : <section className="public-room-panel" aria-busy={loading}>
+      </div> : loading ? <LoadingSkeleton variant="detail" heading label="Loading room details" /> : <section className="public-room-panel">
         <h1 ref={titleRef} tabIndex={-1}>Room details</h1>
-        {loading && <p role="status">Loading room details…</p>}
         {unavailable ? <div className="ux-status public-room-error" data-tone="warning">
           <p role="status">{error}</p>
           <a className="admin-secondary" href={publicRoomHref(property, type)}>Browse rooms</a>
         </div> : error && <RoomLoadError message={error} retry={retry} />}
       </section>}
     </main> : <RoomBrowse initialProperty={property} initialType={type} titleRef={titleRef} />}
+    </NavigationRegion>
   </div>
 }
 
@@ -106,10 +109,9 @@ function RoomBrowse({ initialProperty, initialType, titleRef }: {
     </div>
     <div className="public-room-browse-grid">
       <section className="public-room-results" aria-label="Available listings" aria-busy={properties.loading || rooms.loading}>
-        {properties.loading && <p className="public-room-panel" role="status">Loading properties…</p>}
+        {(properties.loading || rooms.loading) && <LoadingSkeleton variant="list" label="Loading room listings" />}
         {properties.error && <RoomLoadError message={properties.error} retry={properties.retry} />}
         {properties.data?.length === 0 && <p className="public-room-panel">No properties are accepting applications yet.</p>}
-        {rooms.loading && <p className="public-room-panel" role="status">Loading rooms…</p>}
         {rooms.error && <RoomLoadError message={rooms.error} retry={rooms.retry} />}
         {rooms.data && !listings.length && <div className="public-room-panel" role="status">
           <p>{type ? 'No rooms match this filter.' : 'This property has no published rooms yet.'}</p>

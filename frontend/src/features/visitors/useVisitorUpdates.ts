@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 
-type UpdateTopic = 'visitors' | 'holding' | 'all'
+type UpdateTopic = 'visitors' | 'holding' | 'tenancy' | 'all'
 const listeners = new Map<() => void, UpdateTopic>()
 let stream: EventSource | undefined
 
@@ -21,7 +21,9 @@ export function useVisitorUpdates(enabled: boolean, refresh: () => void, fallbac
       stream = new EventSource('/api/logbook/updates')
       stream.addEventListener('visitors', () => notify('visitors'))
       stream.addEventListener('holding', () => notify('holding'))
+      stream.addEventListener('tenancy', () => notify('tenancy'))
       stream.addEventListener('ready', () => notify('ready'))
+      stream.addEventListener('error', () => notify('tenancy'))
     }
     const timer = window.setInterval(poll, fallbackMs)
     document.addEventListener('visibilitychange', poll)

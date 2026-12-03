@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { PublicHeader } from '../auth/PublicHeader'
+import NavigationRegion from '../../shared/NavigationRegion'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import './LandingPage.css'
 
 export default function LandingPage() {
   const [contactOpen, setContactOpen] = useState(false)
+  const [photoState, setPhotoState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
 
   useEffect(() => {
     document.title = 'Haruhay | Find a room'
@@ -23,6 +26,7 @@ export default function LandingPage() {
     <a className="ux-skip" href="#haruhay-way">Skip to room search</a>
     <PublicHeader page="home" />
     <main className="landing-main">
+      <NavigationRegion variant="landing" label="Loading Haruhay">
       <section id="haruhay-way" className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-intro">
           <p className="landing-eyebrow">Boarding houses &amp; dormitories</p>
@@ -34,7 +38,11 @@ export default function LandingPage() {
         </div>
         <figure className="landing-photograph">
           <div className="landing-photo-frame">
-            <img src="./assets/landing/reference-room.jpg" width="1600" height="1108" fetchPriority="high" alt="A single bed and a wooden study desk in a compact room" />
+            {photoState !== 'unavailable' && <img src="./assets/landing/reference-room.jpg" width="1600" height="1108" fetchPriority="high"
+              alt="A single bed and a wooden study desk in a compact room" hidden={photoState !== 'ready'}
+              onLoad={() => setPhotoState('ready')} onError={() => setPhotoState('unavailable')} />}
+            {photoState === 'loading' && <LoadingSkeleton variant="photo" label="Loading room photograph" />}
+            {photoState === 'unavailable' && <div className="landing-photo-unavailable">Reference room photo unavailable</div>}
           </div>
           <figcaption>Reference room photo</figcaption>
         </figure>
@@ -43,6 +51,7 @@ export default function LandingPage() {
         <div><h2>Monthly costs</h2><p>See rent, inclusions, and fixed charges together.</p></div>
         <div><h2>Move-in costs</h2><p>Check deposits and advance payments before you apply.</p></div>
       </section>
+      </NavigationRegion>
     </main>
     <footer id="community" className="landing-footer">
       <button type="button" className="admin-link-button" onClick={() => setContactOpen(true)}>Contact Haruhay</button>

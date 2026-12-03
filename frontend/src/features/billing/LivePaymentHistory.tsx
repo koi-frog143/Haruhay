@@ -8,6 +8,7 @@ import { getWorkspaceSession, refreshPaymentRecords } from '../../app/workspaceS
 import { money, periodLabel } from './billingData'
 import { paymentDateLabel, paymentMethod, paymentStatus, proofLink, receiptLink, receiptNumber } from './paymentApi'
 import type { Payment } from './paymentApi'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 
 export default function LivePaymentHistory({ paymentId }: { paymentId: string }) {
   const workspace = useWorkspaceData(getWorkspaceSession)
@@ -34,11 +35,11 @@ export default function LivePaymentHistory({ paymentId }: { paymentId: string })
           <button type="button" className={filter === '' ? 'active' : ''} aria-pressed={filter === ''} onClick={() => setFilter('')}>All transactions</button>
           {(Object.entries(paymentStatus) as [Payment['status'], string][]).map(([status, label]) => <button key={status} className={filter === status ? 'active' : ''} aria-pressed={filter === status} onClick={() => setFilter(status)}>{label}</button>)}
         </div>
-        <div className="payment-live-actions"><button className="admin-secondary" disabled={busy} onClick={() => void refresh()}>Refresh payments</button>
+        <div className="payment-live-actions"><button className="admin-secondary" disabled={busy || workspace?.billingLoading} onClick={() => void refresh()}>Refresh payments</button>
           <button className="admin-secondary" disabled={!visible.length} onClick={() => setSelected(visible.map(payment => payment.id))}>Export CSV</button></div>
       </div>
       {workspace?.paymentError && <p className="ux-status" data-tone="error" role="alert">{workspace.paymentError}</p>}
-      <AdminTable columns={['Billing period', 'Date paid', 'Method', 'Amount', 'Payment status']} rows={visible.map(payment => ({
+      {workspace?.billingLoading ? <LoadingSkeleton variant="list" label="Loading payment history" /> : <AdminTable columns={['Billing period', 'Date paid', 'Method', 'Amount', 'Payment status']} rows={visible.map(payment => ({
         key: payment.id, cells: [
           <div>{periodLabel(payment.period)}<br /><small>{payment.property_name}</small></div>,
           paymentDateLabel(payment.payment_date),
@@ -54,7 +55,7 @@ export default function LivePaymentHistory({ paymentId }: { paymentId: string })
             {payment.corrects_id && <small>Correction to an earlier submission</small>}
           </div>,
         ],
-      }))} empty="No payments match this view." />
+      }))} empty={workspace?.paymentError ? 'Payment history is unavailable.' : 'No payments match this view.'} />}
       <aside className="payment-security-note"><img src="./assets/dashboard/icon-shield.svg" width="24" height="24" alt="" /><p>Payment proof and receipts are available only to authorized accounts.</p></aside>
     </div>
     {correction && correctionBill && <ReportPaymentDialog bill={correctionBill} correction={correction} onClose={() => setCorrection(undefined)} onSaved={refresh} />}

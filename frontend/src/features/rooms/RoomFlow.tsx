@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { workspaceStorageKey } from '../../app/workspaceSession'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -65,7 +66,7 @@ export function RoomPicker({ property, onChoose }: { property: string; onChoose:
 
   return <section className="room-picker">
     <h3>Find your place</h3><p>Applying does not reserve a place.</p>
-    {loading && <p role="status">Loading rooms...</p>}
+    {loading && <LoadingSkeleton variant="list" label="Loading rooms" />}
     {error && <div role="alert" className="ux-status" data-tone="error">{error} <button type="button" className="admin-secondary" onClick={() => { setError(''); setLoading(true); setReload(value => value + 1) }}>Retry loading rooms</button></div>}
     {!loading && !error && !rooms.length && <p>No published rooms yet. Please contact your property owner.</p>}
     <div className="room-cards editorial-room-cards">{rooms.map(room => {
@@ -144,7 +145,7 @@ export function ConfirmedAgreement() {
   return <section className="application-card room-agreement">
     <h2>Your confirmed room agreement</h2>
     {error && <p role="alert">{error}</p>}
-    {!error && !offers && <p role="status">Loading your room agreement…</p>}
+    {!error && !offers && <LoadingSkeleton variant="detail" label="Loading your room agreement" />}
     {offers?.length === 0 && <p>No digital room terms are recorded for this tenancy.</p>}
     {offers?.map(offer => <details key={offer.id}>
       <summary>{offer.terms.label} / Accepted offer {offer.version}</summary>

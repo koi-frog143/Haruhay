@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useMemo, useState } from 'react'
 import ResidentLayout from '../resident/ResidentLayout'
 import './AccessHistory.css'
@@ -120,7 +121,7 @@ export default function AccessHistory() {
               <td data-label="Verification"><span className="access-verified">{record.verification}</span></td>
             </tr>)}
             {!loadError && !pageRecords.length && <tr><td className="access-empty" colSpan={5}>
-              {loading ? <span role="status">Loading access history…</span> : filter === 'All records' ? 'No access records for your current stays yet.' : 'No access records match this filter.'}
+              {loading ? <LoadingSkeleton variant="list" label="Loading access history" /> : filter === 'All records' ? 'No access records for your current stays yet.' : 'No access records match this filter.'}
             </td></tr>}
           </tbody>
         </table>

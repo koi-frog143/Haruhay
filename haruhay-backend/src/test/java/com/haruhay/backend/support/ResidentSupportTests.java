@@ -6,10 +6,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.haruhay.backend.registration.TenancyService;
-import com.haruhay.backend.support.ResidentSupportService.Create;
-import com.haruhay.backend.support.ResidentSupportService.Reply;
-import com.haruhay.backend.support.ResidentSupportService.Role;
+import com.haruhay.backend.Service.TenancyService;
+import com.haruhay.backend.Service.ResidentSupportService.Create;
+import com.haruhay.backend.Service.ResidentSupportService.Reply;
+import com.haruhay.backend.Service.ResidentSupportService.Role;
+import com.haruhay.backend.Service.ResidentSupportService;
 import com.jayway.jsonpath.JsonPath;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;

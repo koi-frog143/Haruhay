@@ -11,6 +11,8 @@ import { paymentDateLabel } from './paymentApi'
 import { getBillingSummary, getPaymentChannel, money, paymentChannels, savePaymentChannel } from '../resident/residentData'
 import type { PaymentChannel } from '../resident/residentData'
 import { useWorkspaceData } from '../../shared/workspaceStore'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import NavigationRegion from '../../shared/NavigationRegion'
 
 const asset = (name: string) => `./assets/dashboard/${name}`
 const historyHref = '#/resident/payments/history'
@@ -103,13 +105,14 @@ export default function BillingPayments() {
         <span>MONTHLY DUES</span>
         <div className="billing-heading-actions">
           <h1>Payments &amp; billing</h1>
-          {!unavailable && <button className="admin-secondary" type="button" disabled={refreshing} onClick={() => void refreshBilling()}>
+          {!unavailable && <button className="admin-secondary" type="button" disabled={refreshing || workspace?.billingLoading} onClick={() => void refreshBilling()}>
             {refreshing ? 'Refreshing…' : 'Refresh billing'}
           </button>}
         </div>
         <p>Review your bills and report payments made outside Haruhay.</p>
       </header>
 
+      {workspace?.billingLoading ? <div className="billing-loading"><LoadingSkeleton variant="dashboard" label="Loading billing records" /></div> : <>
       <section className="billing-overview" aria-label="Billing overview" aria-busy={refreshing}>
         <article className="billing-balance" aria-labelledby="billing-statement-title">
           <div className="billing-statement-header">
@@ -155,6 +158,7 @@ export default function BillingPayments() {
       </section>
 
       <PostedBills onReport={setReportBill} />
+      </>}
       <section className="billing-center" aria-labelledby="billing-center-title">
         <div className="billing-section-heading">
           <h2 id="billing-center-title">Your billing center</h2>
@@ -180,6 +184,7 @@ export default function BillingPayments() {
       catch { setNotice('Payment report saved. Refresh billing to see the latest records.') }
     }} />}
     {panel && <ResidentDialog footerNote={'Posted bills are saved property records. This app does not process payments.'} title={panel === 'upcoming' ? 'Upcoming payments' : 'Payment methods'} eyebrow="MONTHLY DUES" onClose={() => setPanel(null)}>
+      <NavigationRegion step={0} variant="detail" label="Loading billing information">
       {panel === 'upcoming' ? <><div className="dialog-body">
         <p><strong>{totalLabel} · {totalAmount}</strong></p><p>{detail}</p>
         {!unavailable && bill && <p>Remaining on the {summary.period} bill: {money(bill.balance)}.</p>}
@@ -189,6 +194,7 @@ export default function BillingPayments() {
         <div className="dialog-body"><p>Choose your preferred channel. Only the channel name is stored; no account or financial details are collected.</p><fieldset><legend>Preferred payment channel</legend>{paymentChannels.map(value => <label className="dialog-choice" key={value}><input type="radio" name="channel" value={value} checked={selectedChannel === value} onChange={() => setSelectedChannel(value)} />{value}</label>)}</fieldset><p>Confirm actual payment instructions with the front desk.</p></div>
         {error && <p className="dialog-error" role="alert">{error}</p>}<button className="dialog-primary">Save preference</button>
       </form>}
+      </NavigationRegion>
     </ResidentDialog>}
   </ResidentLayout>
 }

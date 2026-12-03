@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useFormFeedback } from '../../shared/FormFeedback'
@@ -86,7 +87,7 @@ export default function MaintenanceReport() {
       <section className="maintenance-form-panel">
         <h2>Describe your concern</h2>
         {loadError ? <div role="alert"><p>{loadError}</p><button className="admin-secondary" onClick={() => { setLoadError(''); setRetry(value => value + 1) }}>Retry loading form</button></div>
-          : !options ? <p role="status">Loading your room details…</p>
+          : !options ? <LoadingSkeleton variant="detail" label="Loading your room details" />
             : !location ? <p>An active tenancy is required to report a maintenance issue.</p>
               : <form className="admin-form maintenance-live-form" noValidate onSubmit={submit} onChange={event => {
                 if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) feedback.clear(event.target.name)

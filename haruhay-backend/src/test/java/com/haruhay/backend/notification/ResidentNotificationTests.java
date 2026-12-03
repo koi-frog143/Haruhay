@@ -6,11 +6,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.haruhay.backend.announcement.AnnouncementController;
-import com.haruhay.backend.maintenance.MaintenanceService;
-import com.haruhay.backend.payment.PaymentService;
-import com.haruhay.backend.registration.FlowException;
-import com.haruhay.backend.registration.TenancyService;
+import com.haruhay.backend.Controller.AnnouncementController;
+import com.haruhay.backend.Entity.AnnouncementModels;
+import com.haruhay.backend.Service.MaintenanceService;
+import com.haruhay.backend.Service.PaymentService;
+import com.haruhay.backend.error.FlowException;
+import com.haruhay.backend.Service.TenancyService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -96,7 +97,7 @@ class ResidentNotificationTests {
         db.update("INSERT INTO maintenance_notifications(id,ticket_id,recipient_id,message,created_at) VALUES(?,?,?,?,?)",
             maintenanceId,ticket,residentId,"Maintenance update",OffsetDateTime.now());
         inboxCount(RESIDENT,4);
-        announcements.archive(()->OWNER,archived,new AnnouncementController.Archive(1));
+        announcements.archive(()->OWNER,archived,new AnnouncementModels.Archive(1));
         inboxCount(RESIDENT,3);
         read(RESIDENT,"announcement:"+archived).andExpect(status().isNotFound());
         tenancies.moveOut(OWNER,mainStay.id(),"Resident moved out");
@@ -109,7 +110,7 @@ class ResidentNotificationTests {
         assertThat(db.queryForObject("SELECT read_at FROM maintenance_notifications WHERE id=?",OffsetDateTime.class,maintenanceId)).isNull();
         tenancies.moveOut(OWNER,second.id(),"Resident moved out");
         mvc.perform(get(PATH).with(user(RESIDENT))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/resident/payments").with(user(RESIDENT))).andExpect(status().isOk());
+        mvc.perform(get("/api/resident/payments").with(user(RESIDENT))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -157,7 +158,7 @@ class ResidentNotificationTests {
         tenancies.moveOut(OWNER,mainStay.id(),"Resident moved out");
         inbox(RESIDENT).andExpect(content().json("[]"));
         inboxCount(RESIDENT,0);
-        mvc.perform(get("/api/resident/payments/"+approved+"/receipt").with(user(RESIDENT))).andExpect(status().isOk());
+        mvc.perform(get("/api/resident/payments/"+approved+"/receipt").with(user(RESIDENT))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -225,8 +226,8 @@ class ResidentNotificationTests {
 
     private UUID announcement(UUID propertyId,boolean publish) {
         UUID id=UUID.randomUUID();
-        var content=new AnnouncementController.Content("Water service update",AnnouncementController.Category.MAINTENANCE,"Work today","Work is scheduled today.");
-        announcements.create(()->OWNER,new AnnouncementController.Create(id,propertyId,content,publish));
+        var content=new AnnouncementModels.Content("Water service update",AnnouncementModels.Category.MAINTENANCE,"Work today","Work is scheduled today.");
+        announcements.create(()->OWNER,new AnnouncementModels.Create(id,propertyId,content,publish));
         return id;
     }
 

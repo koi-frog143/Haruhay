@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { NavigationReadiness } from './navigationTiming'
 import './ResidentInteractions.css'
 
 type Props = {
@@ -24,7 +25,9 @@ export default function ResidentDialog({ title, eyebrow, onClose, children, foot
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const titleId = useId()
   const descriptionId = useId()
+  const navigationHidden = useContext(NavigationReadiness)?.hidden
   useEffect(() => {
+    if (navigationHidden) return
     const element = dialog.current
     const previous = opener.current
     element?.showModal()
@@ -40,7 +43,7 @@ export default function ResidentDialog({ title, eyebrow, onClose, children, foot
         }
       })
     }
-  }, [])
+  }, [navigationHidden])
   const note = footerNote
   const dirty = () => hasUnsavedChanges ?? editedForms.current.size > 0
   function markEdited(target: EventTarget) {

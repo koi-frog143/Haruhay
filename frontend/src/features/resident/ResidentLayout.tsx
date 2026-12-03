@@ -1,9 +1,9 @@
-import { getWorkspaceSession, hasActiveStay, hasEndedStay, hasPendingApplication, signOutWorkspace } from '../../app/workspaceSession'
+import { getWorkspaceSession, hasActiveStay, signOutWorkspace, workspaceHome } from '../../app/workspaceSession'
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, MouseEvent, ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+import NavigationRegion from '../../shared/NavigationRegion'
 import './ResidentDashboard.css'
 import { getResidentProfile, residentPhotoUrl } from './profileData'
-import ResidentTools from './ResidentTools'
 import LiveResidentSupport from '../support/LiveResidentSupport'
 import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../notifications/ResidentInbox'
 import { useLiveInbox } from '../notifications/useLiveInbox'
@@ -39,9 +39,7 @@ type ResidentLayoutProps = {
 export default function ResidentLayout({ activeSection, breadcrumb, notice, onNotice, onDismissNotice, children }: ResidentLayoutProps) {
   const live = getWorkspaceSession()
   const limited = Boolean(live && !hasActiveStay(live.applications))
-  const billingOnly = Boolean(limited && live && hasEndedStay(live.applications))
-  const showApplication = limited && (!billingOnly || Boolean(live && hasPendingApplication(live.applications)))
-  const home = billingOnly ? '#/resident/payments' : limited ? '#/account/status' : '#/resident/dashboard'
+  const home = live ? workspaceHome(live) : '#/resident/dashboard'
   async function signout(event: MouseEvent<HTMLAnchorElement>) {
     if (!live) return
     event.preventDefault()
@@ -54,8 +52,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
   const sidebar = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const [openPanel, setOpenPanel] = useState<OpenPanel>(null)
-  const [search, setSearch] = useState('')
-  const [tool, setTool] = useState<'search' | 'support' | 'notifications' | null>(null)
+  const [tool, setTool] = useState<'support' | 'notifications' | null>(null)
   const inbox = useLiveInbox('resident', limited ? undefined : live?.account.id)
   const unread = inbox.unread
   const refreshInbox = inbox.refresh
@@ -103,12 +100,6 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [])
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setTool('search')
-    setOpenPanel(null)
-  }
-
   return <main className="resident-dashboard">
     <a className="ux-skip" href="#resident-main" onClick={event => { event.preventDefault(); document.getElementById('resident-main')?.focus() }}>Skip to content</a>
     <button
@@ -124,9 +115,8 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
       <WorkspaceBrand className="resident-brand" href={home} />
 
       <nav className="resident-nav" aria-label="Resident portal">
-        <p>{billingOnly ? 'Former resident' : limited ? 'Your application' : 'Resident portal'}</p>
-        {showApplication && <a className={activeSection === 'Application status' ? 'active' : ''} aria-current={activeSection === 'Application status' ? 'page' : undefined} href="#/account/status" onClick={() => setNavigationOpen(false)}><img src={asset('icon-book-nav.svg')} width="21" height="21" alt="" /><span>Application status</span></a>}
-        {navigation.filter(item => !limited || (billingOnly && item.label === 'Payments')).map(item => {
+        <p>Resident portal</p>
+        {!limited && navigation.map(item => {
           const className = item.label === activeSection ? 'active' : ''
           const content = <>
             <img src={asset(item.icon)} width="21" height="21" alt="" />
@@ -155,25 +145,22 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
         <p className="resident-breadcrumb">My home / {breadcrumb}</p>
 
         <div className="resident-topbar-actions">
-          {!limited && <><form className="resident-search" role="search" onSubmit={submitSearch}>
-            <img src={asset('icon-search.svg')} width="19" height="19" alt="" />
-            <input value={search} onChange={event => setSearch(event.target.value)} aria-label="Search Haruhay" placeholder="Search Haruhay..." />
-          </form>
-          <button type="button" className="resident-icon-button resident-search-launch" aria-label="Search Haruhay" onClick={() => setTool('search')}><img src={asset('icon-search.svg')} width="19" height="19" alt="" /></button>
-
-          <div className="resident-popover-anchor">
-            <button
-              className="resident-icon-button resident-inbox-launch"
-              type="button"
-              aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
-              aria-haspopup="dialog"
-              onClick={() => { setOpenPanel(null); setTool('notifications'); void inbox.refresh() }}
-            >
-              <img src={asset('icon-bell.svg')} width="21" height="21" alt="" />
-              <span>Notifications</span>
-              <UnreadBadge count={unread} />
-            </button>
-          </div><button className="admin-secondary resident-header-support" type="button" onClick={() => setTool('support')}>Support</button></>}
+          {!limited && <>
+            <div className="resident-popover-anchor">
+              <button
+                className="resident-icon-button resident-inbox-launch"
+                type="button"
+                aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
+                aria-haspopup="dialog"
+                onClick={() => { setOpenPanel(null); setTool('notifications'); void inbox.refresh() }}
+              >
+                <img src={asset('icon-bell.svg')} width="21" height="21" alt="" />
+                <span>Notifications</span>
+                <UnreadBadge count={unread} />
+              </button>
+            </div>
+            <button className="admin-secondary resident-header-support" type="button" onClick={() => setTool('support')}>Support</button>
+          </>}
 
           <div className="resident-popover-anchor">
             <button
@@ -196,12 +183,11 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
         </div>
       </header>
 
-      <div className="ux-workspace-content" id="resident-main" tabIndex={-1}>{children}</div>
+      <div className="ux-workspace-content" id="resident-main" tabIndex={-1}><NavigationRegion className="navigation-resident">{children}</NavigationRegion></div>
       {!limited && <NotificationPrompt inbox={inbox} role="resident" onOpen={() => setTool('notifications')} />}
       {!limited && tool && (tool === 'notifications'
         ? <ResidentInbox inbox={inbox} role="resident" onClose={() => setTool(null)} />
-        : tool === 'support' ? <LiveResidentSupport onClose={() => setTool(null)} />
-          : <ResidentTools mode={tool} initialQuery={search} onClose={() => setTool(null)} />)}
+        : <LiveResidentSupport onClose={() => setTool(null)} />)}
 
       <div className={'resident-status ux-toast ' + (notice ? 'is-visible' : '')} role="status" aria-live="polite">
         {notice}

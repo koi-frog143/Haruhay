@@ -1,6 +1,6 @@
 package com.haruhay.backend.storage;
 
-import com.haruhay.backend.registration.FlowException;
+import com.haruhay.backend.error.FlowException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Locale;

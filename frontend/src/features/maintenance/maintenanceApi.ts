@@ -24,13 +24,18 @@ export type MaintenanceNotice = {
   id: string; ticket_id: string; message: string; created_at: string; read_at: string | null
 }
 export type Technician = { id: string; full_name: string; email: string; enabled: boolean }
-type Snapshot = { tickets: LiveTicket[]; notices: MaintenanceNotice[]; error: string }
+type Snapshot = { tickets: LiveTicket[]; notices: MaintenanceNotice[]; error: string; loaded: boolean }
 
-const empty: Snapshot = { tickets: [], notices: [], error: '' }
+const empty: Snapshot = { tickets: [], notices: [], error: '', loaded: false }
 let identity: string | null = null
 let version = 0
 let snapshot = empty
 export function maintenanceSnapshot() { return snapshot }
+
+export function clearMaintenanceRecords() {
+  version++
+  publish(empty)
+}
 
 function publish(value: Snapshot) {
   snapshot = value
@@ -41,8 +46,7 @@ if (typeof window !== 'undefined') {
     const next = (event as CustomEvent<{ accountId: string | null }>).detail?.accountId || null
     if (next === identity) return
     identity = next
-    version++
-    publish(empty)
+    clearMaintenanceRecords()
   }
   window.addEventListener('haruhay-workspace-changed', onAccountChange)
   import.meta.hot?.dispose(() => window.removeEventListener('haruhay-workspace-changed', onAccountChange))
@@ -56,7 +60,7 @@ export async function refreshMaintenance() {
       api<LiveTicket[]>('/maintenance/tickets'),
       api<MaintenanceNotice[]>('/maintenance/notifications'),
     ])
-    if (account === identity && request === version) publish({ tickets, notices, error: '' })
+    if (account === identity && request === version) publish({ tickets, notices, error: '', loaded: true })
   } catch (error) {
     if (account === identity && request === version) publish({ ...snapshot, error: maintenanceError(error) })
   }

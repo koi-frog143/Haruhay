@@ -1,4 +1,4 @@
-import { getWorkspaceSession } from '../../app/workspaceSession'
+import { getWorkspaceSession, residentAccessKey } from '../../app/workspaceSession'
 import { api } from '../auth/registrationApi'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -51,8 +51,10 @@ let liveScope = ''
 let generation = 0
 let request = 0
 function holdingScope() {
-  const account = getWorkspaceSession()?.account
-  return account ? `${account.role}:${account.id}` : 'signed-out'
+  const workspace = getWorkspaceSession()
+  if (!workspace) return 'signed-out'
+  const { account, applications } = workspace
+  return `${account.role}:${account.id}:${account.role === 'APPLICANT' ? residentAccessKey(applications) : ''}`
 }
 function syncScope() {
   const scope = holdingScope()
@@ -134,6 +136,7 @@ export function useHoldingState() {
   }, [refresh])
   const scope = holdingScope()
   useVisitorUpdates(scope !== 'signed-out', () => { void refresh().catch(() => {}) }, 20_000, 'holding')
-  return { state: state.scope === scope && state.generation === generation ? state.value : getHoldingState(), loadError, refresh }
+  const value = state.scope === scope && state.generation === generation ? state.value : getHoldingState()
+  return { state: value, loading: value === EMPTY && !loadError, loadError, refresh }
 }
 

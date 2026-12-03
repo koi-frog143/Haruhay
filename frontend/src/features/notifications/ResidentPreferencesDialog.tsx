@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import NotificationPreferencesFields from './NotificationPreferencesFields'
@@ -48,6 +49,6 @@ export default function ResidentPreferencesDialog({ onClose, onSaved }: { onClos
       <NotificationPreferencesFields preferences={preferences} />
       {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}
       <button className="dialog-primary" disabled={busy}>{busy ? 'Saving…' : 'Save preferences'}</button>
-    </form> : <p role="status">Loading your preferences…</p>}
+    </form> : <LoadingSkeleton variant="detail" label="Loading your preferences" />}
   </ResidentDialog>
 }

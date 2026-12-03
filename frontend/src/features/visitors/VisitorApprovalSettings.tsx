@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { api } from '../auth/registrationApi'
@@ -24,7 +25,7 @@ export default function VisitorApprovalSettings({ property, onClose, onSaved }: 
     <p>Choose how new resident invitations work at this property. Invitations already in the queue still need review.</p>
     {error && <p role="alert">{error}</p>}
     {required === undefined
-      ? error ? <button className="admin-secondary" onClick={() => { setError(''); setAttempt(count => count + 1) }}>Retry</button> : <p role="status">Loading visitor settings…</p>
+      ? error ? <button className="admin-secondary" onClick={() => { setError(''); setAttempt(count => count + 1) }}>Retry</button> : <LoadingSkeleton variant="detail" label="Loading visitor settings" />
       : <form className="visitor-form" onSubmit={async event => {
         event.preventDefault()
         setBusy(true); setError('')

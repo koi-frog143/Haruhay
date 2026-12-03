@@ -15,6 +15,8 @@ import { LiveGuestPass, ShareVisitorLink } from './GuestVisitorPass'
 import { useVisitorUpdates } from './useVisitorUpdates'
 import VisitorApprovalSettings from './VisitorApprovalSettings'
 import StaffWorkspace from '../../shared/StaffWorkspace'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import NavigationRegion from '../../shared/NavigationRegion'
 const VisitorScanner=lazy(()=>import('./VisitorScanner'))
 import './LiveLogbook.css'
 
@@ -31,10 +33,12 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
   const [properties,setProperties]=useState<LogProperty[]>([]),[property,setProperty]=useState(''),[records,setRecords]=useState<VisitorRecord[]>([]),[hosts,setHosts]=useState<Host[]>([])
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[filter,setFilter]=useState<VisitState|''>('')
   const [declining,setDeclining]=useState(false)
+  const [queueStep, setQueueStep] = useState<number | null>(null)
   const [dialog,setDialog]=useState<'scan'|'request'|'walkin'|'verify'|'pass'|'review'|'amend'|'guards'|'history'|'activity'|'cancel'|'resident-movement'|null>(register?'request':null),[selected,setSelected]=useState<VisitorRecord|null>(null)
   const [scanToken,setScanToken]=useState(''),[shareToken,setShareToken]=useState(''),[passAction,setPassAction]=useState<'replace'|'revoke'|null>(null),[history,setHistory]=useState<History[]>([])
   const [showPolicy,setShowPolicy]=useState(false)
   const [propertyRetry,setPropertyRetry]=useState(0)
+  const [loaded, setLoaded] = useState(false)
   const searchInput=useRef<HTMLInputElement>(null)
   const resultsHeading=useRef<HTMLHeadingElement>(null)
   const declineReason=useRef<HTMLTextAreaElement>(null)
@@ -49,7 +53,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
     if(staff&&!property)return
     const version=++scope.current,key=current.current
     if(!background)setLoading(true)
-    try{const [rows,h]=await Promise.all([loadVisitorRecords(staff?property:undefined),api<Host[]>('/logbook/hosts'+(staff?'?property='+property:''))]);if(version===scope.current&&key===current.current&&rows){setRecords(rows);setHosts(h);if(!background)setError('')}}catch(e){if(version===scope.current&&!background)setError(message(e))}finally{if(version===scope.current)setLoading(false)}
+    try{const [rows,h]=await Promise.all([loadVisitorRecords(staff?property:undefined),api<Host[]>('/logbook/hosts'+(staff?'?property='+property:''))]);if(version===scope.current&&key===current.current&&rows){setRecords(rows);setHosts(h);setLoaded(true);if(!background)setError('')}}catch(e){if(version===scope.current&&!background)setError(message(e))}finally{if(version===scope.current)setLoading(false)}
   },[staff,property])
   useEffect(()=>{const timer=setTimeout(()=>void refresh(),0);return()=>{clearTimeout(timer)}},[refresh])
   useVisitorUpdates(!staff || Boolean(property), () => { if (!busy) void refresh(true) })
@@ -66,7 +70,8 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
   const propertyName = properties.find(record => record.id === property)?.name
   const hasNoAssignment = guard && !loading && !error && !property
   function open(r:VisitorRecord,type:typeof dialog){setSelected(r);setDialog(type);setDeclining(false);setError('');setScanToken('');setShareToken('');setPassAction(null)}
-  function focusQueue(state:VisitState){
+  function focusQueue(state:VisitState|''){
+    if (filter !== state) setQueueStep(step => (step ?? 0) + 1)
     setQuery('');setFilter(state)
     requestAnimationFrame(()=>resultsHeading.current?.focus())
   }
@@ -124,7 +129,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
         <button className="ux-quiet" disabled={!property||busy} onClick={()=>focusQueue('CHECKED_IN')}>Who’s inside?</button>
       </div>
       <div className="visitor-property-bar">
-        <label>Property <select aria-label="Logbook property" disabled={busy || !properties.length} value={property} onChange={e=>{scope.current++;clearVisitorRecords();setRecords([]);setHosts([]);close();setQuery('');setFilter('');setProperty(e.target.value)}}>{properties.length ? properties.map(p=><option key={p.id} value={p.id}>{p.name}</option>) : <option value="">{loading ? 'Loading properties…' : 'No property available'}</option>}</select></label>
+        <label>Property <select aria-label="Logbook property" disabled={busy || !properties.length} value={property} onChange={e=>{scope.current++;clearVisitorRecords();setRecords([]);setHosts([]);setLoaded(false);setLoading(true);close();setQuery('');setFilter('');setProperty(e.target.value)}}>{properties.length ? properties.map(p=><option key={p.id} value={p.id}>{p.name}</option>) : <option value="">{loading ? 'Loading properties…' : 'No property available'}</option>}</select></label>
         <button className="admin-secondary" disabled={!property||busy} onClick={()=>void run(async()=>{setHistory(await api<History[]>('/logbook/properties/'+property+'/activity'));setDialog('activity')})}>Property activity</button>
         {!guard&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('guards')}>Manage guards</button>}
         {!guard&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setShowPolicy(true)}>Visitor approval settings</button>}
@@ -135,7 +140,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
         <button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('resident-movement')}>Record resident entry or exit</button>
       </div>
     </div>}
-    <div className="visitor-metrics" aria-label="Visit queues">{(Object.entries(queueIcons) as [VisitState,string][]).map(([state,icon])=><button type="button" className="visitor-queue" key={state} disabled={guard && !property} aria-pressed={filter===state} onClick={()=>filter===state?setFilter(''):focusQueue(state)}><img src={'./assets/dashboard/'+icon} alt=""/><strong>{guard && (loading || !property || (error && !scoped.length)) ? '—' : scoped.filter(r=>r.display_status===state).length}</strong><span>{state==='PENDING'&&staff&&canReview?'Needs review':visitLabels[state]}</span></button>)}</div>
+    <div className="visitor-metrics" aria-label="Visit queues">{(Object.entries(queueIcons) as [VisitState,string][]).map(([state,icon])=><button type="button" className="visitor-queue" key={state} disabled={guard && !property} aria-pressed={filter===state} onClick={()=>focusQueue(filter===state?'':state)}><img src={'./assets/dashboard/'+icon} alt=""/><strong>{!loaded && (loading || error) || guard && !property ? '—' : scoped.filter(r=>r.display_status===state).length}</strong><span>{state==='PENDING'&&staff&&canReview?'Needs review':visitLabels[state]}</span></button>)}</div>
     {error&&!dialog&&<div className="ux-status" data-tone="error" role="alert">{error} <button type="button" className="admin-secondary" onClick={()=>{if(property||!staff)void refresh();else{setError('');setLoading(true);setPropertyRetry(n=>n+1)}}}>Retry loading visits</button></div>}
     {residentId&&<p className="visitor-callout">Showing this resident’s hosted visits. <a href="#/admin/logbook">View all visitors</a></p>}
     <div className="visitor-toolbar">
@@ -146,7 +151,8 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
     <section className="visitor-results" aria-labelledby="visitor-results-heading" aria-busy={loading}>
       {requestId && <a href={guard?'#/guard/logbook':staff?'#/admin/logbook':'#/resident/logbook'}>Show all visits</a>}
       <h2 id="visitor-results-heading" tabIndex={-1} ref={resultsHeading}>{staff&&canReview&&filter==='PENDING'?'Needs review':filter==='CHECKED_IN'?'Who’s inside?':guard?'Visit records':'Visits'}</h2>
-      {loading?<p role="status">Loading saved logbook…</p>:!visible.length?<div className="visitor-card">
+      <NavigationRegion step={queueStep} variant="list" label="Loading visit queue">
+      {loading && !loaded ? <LoadingSkeleton variant="list" label="Loading saved logbook" /> : !visible.length?<div className="visitor-card">
         <h3>{error && !dialog ? 'Visit records unavailable' : hasNoAssignment ? 'No property assigned' : scoped.length ? 'No matching visits' : 'No visits yet'}</h3>
         <p className="visitor-muted">{error && !dialog ? 'Use Retry loading visits to try again.' : hasNoAssignment ? 'Ask the property owner to assign you to a front desk.' : scoped.length ? 'Try another search or filter.' : staff ? 'Invitations and walk-ins will appear here.' : 'Invite a guest to start a visit.'}</p>
         {scoped.length>0&&(query||filter)&&<button type="button" className="admin-secondary" onClick={clearFilters}>Clear filters</button>}</div>
@@ -172,6 +178,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
           <td role="cell" data-label="Status"><VisitBadge record={r}/>{r.reason&&<small>{r.reason}</small>}</td>
           <td role="cell" data-label="Actions">{visitActions(r)}</td>
         </tr>)}</tbody></table></div>}
+      </NavigationRegion>
     </section>
 
   </div>
@@ -181,7 +188,7 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
     <div className="visitor-actions"><button className="admin-secondary" onClick={close} disabled={busy}>Keep visit</button>
     <button className="admin-primary" disabled={busy} onClick={()=>void run(async()=>{await api('/logbook/requests/'+selected.id+'/cancel',{});close();setNotice('Visit cancelled. Any issued pass is revoked.')})}>Confirm cancellation</button></div>
   </ResidentDialog>}
-  {dialog==='scan'&&<Suspense fallback={<p role="status">Loading scanner…</p>}><VisitorScanner onClose={close} onSearch={findGuest} onScan={scan} scanError={error} busy={busy}/></Suspense>}
+  {dialog==='scan'&&<Suspense fallback={<LoadingSkeleton variant="detail" label="Loading scanner" />}><VisitorScanner onClose={close} onSearch={findGuest} onScan={scan} scanError={error} busy={busy}/></Suspense>}
   {(dialog==='request'||dialog==='walkin')&&<ResidentDialog busy={busy} title={dialog==='walkin'?'Register a walk-in':selected?'Invite again':'Invite a guest'} onClose={close} footerNote=""><VisitorForm hosts={hosts} previous={selected} walkin={dialog==='walkin'} busy={busy} error={error} onSubmit={data=>run(async()=>{
     if(dialog==='walkin'){
       const result=await api<{visitId:string}>('/logbook/walk-ins',data)

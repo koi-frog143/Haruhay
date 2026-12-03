@@ -1,6 +1,6 @@
 package com.haruhay.backend.config;
 
-import com.haruhay.backend.registration.AttemptLimiter;
+import com.haruhay.backend.security.AttemptLimiter;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

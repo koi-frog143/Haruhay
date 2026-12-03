@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AdminLayout from '../owner/AdminLayout'
@@ -29,7 +30,7 @@ export default function LiveAnnouncements() {
   return <AdminLayout active="Announcements" node="18:2776" notice={notice} onDismissNotice={() => setNotice('')}>
     <AdminHeading eyebrow="YOUR COMMUNITY" title="Announcements manager" description="Publish property notices for residents."
       action={<button className="admin-primary" disabled={!properties.length} onClick={() => setDialog({ action: 'create' })}>Create announcement</button>} />
-    {loading ? <p role="status">Loading announcements…</p>
+    {loading ? <LoadingSkeleton variant="list" label="Loading announcements" />
       : error ? <section className="admin-panel" role="alert"><p>{error}</p><button className="admin-secondary" onClick={refresh}>Try again</button></section>
       : <>
         {rows.length > 0 && <div className="admin-toolbar announcement-toolbar">

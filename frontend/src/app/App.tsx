@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import BillingPayments from '../features/billing/BillingPayments'
 import LandingPage from '../features/landing/LandingPage'
@@ -12,14 +12,18 @@ import CommunityBoard from '../features/announcements/CommunityBoard'
 import AdminApp from '../features/owner/AdminApp'
 import RegistrationFlow from '../features/auth/RegistrationFlow'
 import PasswordRecovery from '../features/auth/PasswordRecovery'
+import TenancyEnded from '../features/auth/TenancyEnded'
 import PublicRoomPages from '../features/rooms/PublicRoomPages'
 import WorkspaceGate from './WorkspaceGate'
 import type { WorkspaceKind } from './WorkspaceGate'
+import { navigationPath, navigationVariant, replaceRouteImmediately, RouteNavigation, takeImmediateRoute } from '../shared/navigationTiming'
+import { getWorkspaceSession, hasActiveStay, recheckResidentAccess, subscribeWorkspaceSession, tenancyEndedRoute } from './workspaceSession'
 import { VerifySignInEmail } from '../features/resident/ResidentTenancy'
 import LiveLogbook from '../features/visitors/LiveLogbook'
 import LiveMaintenance from '../features/maintenance/LiveMaintenance'
 
 import GuestVisitorPass from '../features/visitors/GuestVisitorPass'
+import { useVisitorUpdates } from '../features/visitors/useVisitorUpdates'
 import { ResidentSupportPage } from '../features/support/LiveResidentSupport'
 
 type Route = 'guard' | 'account' | 'admin' | 'home' | 'resident-dashboard' | 'resident-logbook' | 'resident-register-visitor' | 'resident-access-history' | 'resident-community' | 'resident-maintenance' | 'resident-maintenance-new' | 'resident-maintenance-detail' | 'resident-payments' | 'resident-payment-history' | 'resident-profile' | 'resident-holding' | 'desk-holding' | 'resident-support'
@@ -28,8 +32,8 @@ const retiredAuthRoutes = new Map([
   ['#/preview/register', '#/register'],
   ['#/preview/forgot-password', '#/forgot-password'],
 ])
-function currentScreen(): Route {
-  const route = window.location.hash.replace('#', '')
+function currentScreen(hash: string): Route {
+  const route = hash.replace('#', '')
   const path = route.split('?')[0]
   if (path === '/guard/logbook') return 'guard'
   if (['/login', '/register'].includes(route.split('?')[0])) return 'account'
@@ -51,29 +55,49 @@ function currentScreen(): Route {
   if (route === '/resident/payments') return 'resident-payments'
   return 'home'
 }
+function monitorResidentAccess() {
+  const workspace = getWorkspaceSession()
+  return workspace?.account.role === 'APPLICANT' && hasActiveStay(workspace.applications)
+}
 export default function App() {
-  const [routeHash, setRouteHash] = useState(() => window.location.hash)
-  const screen = currentScreen()
-  const query = new URLSearchParams(routeHash.split('?')[1])
-  const redirect = retiredAuthRoutes.get(routeHash)
+  const [route, setRoute] = useState(() => ({ hash: window.location.hash, step: 0, animated: false }))
+  const monitorAccess = useSyncExternalStore(subscribeWorkspaceSession, monitorResidentAccess)
+  useVisitorUpdates(monitorAccess, () => { void recheckResidentAccess().catch(() => {}) }, 20_000, 'tenancy')
   useEffect(() => {
-    const onHashChange = () => setRouteHash(window.location.hash)
+    const onHashChange = (event: HashChangeEvent) => {
+      const hash = window.location.hash
+      if (new URL(event.newURL).hash !== hash) return
+      const source = new URL(event.oldURL).hash
+      const immediate = takeImmediateRoute(hash)
+      setRoute(previous => {
+        if (navigationPath(source) === navigationPath(hash)) return previous.hash === hash ? previous : { ...previous, hash }
+        return { hash, step: previous.step + 1, animated: !immediate && hash.split('?')[0] !== tenancyEndedRoute }
+      })
+    }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+  const destination = route.animated ? { step: route.step, variant: navigationVariant(route.hash), label: 'Loading page' } : null
+  return <RouteNavigation.Provider value={destination}><RoutedPage routeHash={route.hash} /></RouteNavigation.Provider>
+}
+
+function RoutedPage({ routeHash }: { routeHash: string }) {
+  const screen = currentScreen(routeHash)
+  const query = new URLSearchParams(routeHash.split('?')[1])
+  const redirect = retiredAuthRoutes.get(routeHash)
   useEffect(() => {
-    if (redirect) window.location.replace(redirect)
+    if (redirect) replaceRouteImmediately(redirect)
   }, [redirect])
   useEffect(() => {
     if (screen !== 'home' || !['#haruhay-way', '#features', '#community'].includes(window.location.hash)) window.scrollTo(0, 0)
-  }, [screen])
+  }, [routeHash, screen])
   const guard = (page: ReactNode, kind: WorkspaceKind) => <WorkspaceGate key={routeHash} kind={kind} route={routeHash}>{page}</WorkspaceGate>
   const idAfter = (prefix: string) => {
     try { return decodeURIComponent(routeHash.slice(prefix.length)) } catch { return '' }
   }
   if (redirect) return null
   if (routeHash.startsWith('#/resident/payments/receipt/')) {
-    return guard(<PaymentReceipt role="resident" id={idAfter('#/resident/payments/receipt/')} />, 'resident-billing')
+    return guard(<PaymentReceipt role="resident" id={idAfter('#/resident/payments/receipt/')} />, 'resident')
   }
   if (routeHash === '#/technician/jobs' || routeHash.startsWith('#/technician/jobs/')) {
     return guard(<LiveMaintenance role="technician" id={routeHash === '#/technician/jobs' ? undefined : idAfter('#/technician/jobs/')} />, 'technician')
@@ -87,6 +111,7 @@ export default function App() {
   if (routeHash.split('?')[0] === '#/reset-password') return <PasswordRecovery key={routeHash}
     token={new URLSearchParams(routeHash.split('?')[1]).get('token') ?? ''} />
   if (routeHash.split('?')[0] === '#/account/verify-email-change') return <VerifySignInEmail key={routeHash} />
+  if (routeHash.split('?')[0] === tenancyEndedRoute) return guard(<TenancyEnded />, 'tenancy-ended')
   if (['#/register', '#/account/register'].includes(routeHash.split('?')[0]) && query.get('browse') === '1'
     && (query.get('apply') !== '1' || !query.get('room'))) return <PublicRoomPages key={routeHash} query={query} />
   if (screen === 'account') return ['#/account/status', '#/account/property', '#/account/activate'].includes(routeHash.split('?')[0])
@@ -104,7 +129,7 @@ export default function App() {
   if (screen === 'resident-maintenance') return guard(<LiveMaintenance role="resident" />, 'resident')
   if (screen === 'resident-maintenance-new') return guard(<LiveMaintenance role="resident" report />, 'resident')
   if (screen === 'resident-maintenance-detail') return guard(<LiveMaintenance role="resident" id={idAfter('#/resident/maintenance/')} />, 'resident')
-  if (screen === 'resident-payments') return guard(<BillingPayments />, 'resident-billing')
-  if (screen === 'resident-payment-history') return guard(<LivePaymentHistory paymentId={query.get('payment') ?? ''} />, 'resident-billing')
+  if (screen === 'resident-payments') return guard(<BillingPayments />, 'resident')
+  if (screen === 'resident-payment-history') return guard(<LivePaymentHistory paymentId={query.get('payment') ?? ''} />, 'resident')
   return <LandingPage />
 }

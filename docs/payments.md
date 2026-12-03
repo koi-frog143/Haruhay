@@ -18,6 +18,7 @@ Haruhay records payments made outside the app. The owner verifies each report ag
 - Duplicate checks use property, payment method, and the reference with surrounding spaces removed and case normalized. A reversed report retains its history and releases the active reference for a correctly reported payment.
 - Money uses server-side decimal arithmetic. The bill row and property are locked during review, and the owner must review the current balance. Retry keys prevent duplicate submissions and repeated approvals and reversals are safe.
 - Proof is stored privately with the report. Residents access their own records, and owners access records for their own properties. Downloads require the same authorization checks as the payment.
+- Move-out closes resident access to bills, receipts, and payment submissions for that stay. Owners retain the ledger and can provide final billing or copies of receipts. Billing history follows a room transfer while the same application still has an active tenancy.
 
 ## API
 

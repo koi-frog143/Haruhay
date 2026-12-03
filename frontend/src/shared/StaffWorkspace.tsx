@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { getWorkspaceSession, signOutWorkspace } from '../app/workspaceSession'
 import WorkspaceBrand from './WorkspaceBrand'
+import NavigationRegion from './NavigationRegion'
 import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../features/notifications/ResidentInbox'
 import { useLiveInbox } from '../features/notifications/useLiveInbox'
 
@@ -44,7 +45,7 @@ export default function StaffWorkspace({ title, home, section, notice, onNotice,
       </header>
       <div className="staff-content" id="staff-main" tabIndex={-1}>
         {notice && <div className="ux-toast" role="status">{notice}<button className="admin-link-button" onClick={() => onNotice('')}>Dismiss</button></div>}
-        {children}
+        <NavigationRegion>{children}</NavigationRegion>
       </div>
       <NotificationPrompt inbox={inbox} role="guard" onOpen={() => setInboxOpen(true)} />
       {inboxOpen && <ResidentInbox role="guard" inbox={inbox} onClose={() => setInboxOpen(false)} />}

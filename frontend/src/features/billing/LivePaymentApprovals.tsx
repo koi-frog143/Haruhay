@@ -8,6 +8,7 @@ import { useWorkspaceData } from '../../shared/workspaceStore'
 import { api, ApiError } from '../auth/registrationApi'
 import { paymentDateLabel, paymentMethod, paymentPath, paymentStatus, proofLink, receiptLink, receiptNumber } from './paymentApi'
 import type { Payment } from './paymentApi'
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 
 export default function LivePaymentApprovals({ residentId, paymentId }: { residentId: string; paymentId: string }) {
   const workspace = useWorkspaceData(getWorkspaceSession)
@@ -48,6 +49,7 @@ export default function LivePaymentApprovals({ residentId, paymentId }: { reside
     <div className="admin-toolbar payment-queue-toolbar"><label>Search payments<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Resident, reference, or billing month" /></label>
       {query && <button className="admin-secondary" onClick={() => setQuery('')}>Clear search</button>}</div>
     {workspace?.paymentError && <p className="ux-status" data-tone="error" role="alert">{workspace.paymentError}</p>}
+    {workspace?.billingLoading ? <LoadingSkeleton variant="list" label="Loading payment reports" /> : <>
     <p className="ux-results-count" role="status">{visible.length} matching payments</p>
     <div className="editorial-review-queue">
     <AdminTable columns={['Resident', 'Room / property', 'Billing month', 'Amount', 'Status', 'Action']} rows={visible.map(payment => ({
@@ -61,6 +63,7 @@ export default function LivePaymentApprovals({ residentId, paymentId }: { reside
     <section className="admin-panel payment-live-section"><h2>Before you approve</h2><div className="admin-reported">
       <AdminIcon node="18:2667" name="imgIconShield1" /><p>Check the amount, reference and payment date against your records before approving.</p></div></section>
     </div>
+    </>}
     {selected && <ReviewPayment key={selected} id={selected} onClose={closeReview} onSaved={async message => {
       closeReview()
       setNotice(message)
@@ -105,7 +108,7 @@ function ReviewPayment({ id, onClose, onSaved }: { id: string; onClose: () => vo
   const remainingCents = payment ? Math.round(payment.balance * 100) - Math.round(payment.amount * 100) : 0
   const exceedsBalance = remainingCents < 0
   return <ResidentDialog className="payment-review-dialog" title={pending || !payment ? 'Review payment' : 'Payment details'} footerNote="" busy={busy} onClose={onClose}>
-    {!payment && !error && <p role="status">Loading payment…</p>}
+    {!payment && !error && <LoadingSkeleton variant="detail" label="Loading payment" />}
     {payment && <>
       <div className="editorial-payment-review">
       <div>

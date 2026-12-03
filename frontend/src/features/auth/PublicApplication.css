@@ -1,11 +1,11 @@
-.live-auth > .form-panel.public-application-panel {
+:is(.live-auth, .live-auth > :where(.navigation-content)) > .form-panel.public-application-panel {
   max-width: 1104px;
   width: 100%;
   padding: 48px 40px;
   margin-inline: auto;
 }
 
-.live-auth > .form-panel.public-application-panel .auth-content { max-width: 100%; }
+:is(.live-auth, .live-auth > :where(.navigation-content)) > .form-panel.public-application-panel .auth-content { max-width: 100%; }
 .live-auth .public-application-panel .auth-header { margin-bottom: 20px; overflow-wrap: anywhere; }
 .live-auth .public-application-panel .auth-header h1 { margin-bottom: 8px; font-size: clamp(30px, 4vw, 36px); }
 .live-auth .auth-header .application-eyebrow,
@@ -61,15 +61,15 @@
 .public-room-acceptance { padding: 12px; background: var(--public-page); border-radius: 8px; font-size: 13px; }
 .public-room-acceptance .room-check { margin: 0; min-height: 24px; }
 
-.live-auth > :is(.sign-in-panel, .application-confirmation) .auth-content {
+:is(.live-auth, .live-auth > :where(.navigation-content)) > :is(.sign-in-panel, .application-confirmation) .auth-content {
   padding: 32px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
 }
 
-.live-auth > .editorial-auth-form.sign-in-panel .auth-form { padding: 0; border: 0; margin-top: 20px; }
-.live-auth > .sign-in-panel .editorial-account-fields { gap: 16px; }
+:is(.live-auth, .live-auth > :where(.navigation-content)) > .editorial-auth-form.sign-in-panel .auth-form { padding: 0; border: 0; margin-top: 20px; }
+:is(.live-auth, .live-auth > :where(.navigation-content)) > .sign-in-panel .editorial-account-fields { gap: 16px; }
 .live-auth :is(.sign-in-panel, .public-application-form) .form-field label { font-size: 14px; }
 .public-auth-switch { text-align: center; margin: 0; color: var(--muted); font-size: 14px; }
 .sign-in-panel .signup-entry { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
@@ -77,7 +77,7 @@
 .application-confirmation .admin-primary { width: 100%; margin-top: 16px; }
 
 @media (max-width: 767px) {
-  .live-auth > .form-panel.public-application-panel { padding: 24px 20px; }
+  :is(.live-auth, .live-auth > :where(.navigation-content)) > .form-panel.public-application-panel { padding: 24px 20px; }
   .public-application-panel .public-application-form { gap: 16px; }
   .public-application-columns:has(.application-room-summary) {
     grid-template-columns: minmax(0, 1fr);
@@ -88,5 +88,5 @@
   .public-application-form .application-details-card,
   .public-application-form .application-room-summary { padding: 20px; }
   .application-details-card .application-contact-fields { grid-template-columns: minmax(0, 1fr); }
-  .live-auth > :is(.sign-in-panel, .application-confirmation) .auth-content { padding: 24px; }
+  :is(.live-auth, .live-auth > :where(.navigation-content)) > :is(.sign-in-panel, .application-confirmation) .auth-content { padding: 24px; }
 }

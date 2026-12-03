@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import AdminLayout from '../owner/AdminLayout'
@@ -86,7 +87,7 @@ function PropertyInbox({ property, initialId }: { property: string; initialId: s
     </form>
     {error ? <div className="ux-status" data-tone="error" role="alert">
       <p>{error}</p><button type="button" className="admin-secondary" onClick={refresh}>Retry</button>
-    </div> : !data ? <p role="status">Loading support requests…</p> : <>
+    </div> : !data ? <LoadingSkeleton variant="list" label="Loading support requests" /> : <>
       <AdminTable columns={['Subject', 'Resident', 'Status', 'Latest activity (PHT)', 'Action']}
         empty={filters ? 'No requests match these filters.' : 'No support requests for this property yet.'}
         rows={data.requests.map(request => ({ key: request.id, cells: [

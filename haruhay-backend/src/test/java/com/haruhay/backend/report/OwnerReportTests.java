@@ -6,11 +6,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.haruhay.backend.holding.HoldingStationController;
-import com.haruhay.backend.holding.HoldingStationService;
-import com.haruhay.backend.maintenance.MaintenanceService;
-import com.haruhay.backend.payment.PaymentService;
-import com.haruhay.backend.registration.RoomAgreementService;
+import com.haruhay.backend.Entity.HoldingStationRequests;
+import com.haruhay.backend.Service.HoldingStationService;
+import com.haruhay.backend.Service.MaintenanceService;
+import com.haruhay.backend.Service.PaymentService;
+import com.haruhay.backend.Service.RoomAgreementService;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -141,7 +141,7 @@ class OwnerReportTests {
     void residentsMaintenanceAndHoldingUseSavedRecordsWithLimitedFields() throws Exception {
         var ticket=maintenance.report(RESIDENT,new MaintenanceService.Report(UUID.randomUUID(),stay,"PLUMBING","Private description",false,null));
         db.update("UPDATE maintenance_tickets SET submitted_at=? WHERE id=?",AT,ticket);
-        var item=holding.create(OWNER,new HoldingStationController.CreateItem(application,"Parcel","Private package description",
+        var item=holding.create(OWNER,new HoldingStationRequests.CreateItem(application,"Parcel","Private package description",
             "Sender","Courier / sender","PRIVATE-TRACKING","A-1"));
         db.update("UPDATE holding_items SET received_at=? WHERE id=?",AT,item.id());
         preview("RESIDENTS",property).andExpect(status().isOk()).andExpect(jsonPath("$.rowCount").value(1))

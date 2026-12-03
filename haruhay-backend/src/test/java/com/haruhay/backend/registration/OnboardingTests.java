@@ -6,6 +6,16 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.haruhay.backend.bootstrap.DevelopmentSeed;
+import com.haruhay.backend.Controller.MonthlyBillController;
+import com.haruhay.backend.Controller.OnboardingController;
+import com.haruhay.backend.error.FlowException;
+import com.haruhay.backend.Repository.DevelopmentSeedRepository;
+import com.haruhay.backend.Service.OnboardingService;
+import com.haruhay.backend.Service.RegistrationService;
+import com.haruhay.backend.Service.RoomAgreementService;
+import com.haruhay.backend.Service.VerificationDelivery;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.*;
@@ -28,6 +38,7 @@ class OnboardingTests {
     @Autowired MonthlyBillController bills;
     @Autowired RoomAgreementService agreements;
     @Autowired RegistrationService identities;
+    @Autowired DevelopmentSeedRepository seedRecords;
     @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder passwords;
     @Autowired MockMvc mvc;
@@ -149,9 +160,9 @@ class OnboardingTests {
     }
     @Test void localBootstrapCreatesOnlyConfiguredOwnerAndNoDummyInventory() {
         int beforeAccounts=count("accounts"), beforeProperties=count("properties"), beforeRooms=count("rooms");
-        new DevelopmentSeed(db,passwords,"","","",false).run();
+        new DevelopmentSeed(seedRecords,passwords,"","","",false).run();
         assertThat(count("accounts")).isEqualTo(beforeAccounts);
-        new DevelopmentSeed(db,passwords,"configured-owner@onboarding.test",password,"Configured Owner",false).run();
+        new DevelopmentSeed(seedRecords,passwords,"configured-owner@onboarding.test",password,"Configured Owner",false).run();
         assertThat(count("accounts")).isEqualTo(beforeAccounts+1);
         assertThat(count("properties")).isEqualTo(beforeProperties);
         assertThat(count("rooms")).isEqualTo(beforeRooms);

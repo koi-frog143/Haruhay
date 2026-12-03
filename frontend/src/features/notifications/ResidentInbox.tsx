@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useState } from 'react'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { announcementLink } from '../announcements/announcementApi'
@@ -56,7 +57,7 @@ export default function ResidentInbox({ inbox, role, onClose }: { inbox: Inbox; 
 
   return <ResidentDialog title={role === 'owner' ? 'Admin notifications' : 'Notifications'} footerNote="" busy={busy} onClose={onClose}>
     <div className="dialog-body">
-      {!items && !error && <p role="status">Loading notifications…</p>}
+      {!items && !error && <LoadingSkeleton variant="list" label="Loading notifications" />}
       {error && <div role="alert"><p>{error}</p><button className="admin-secondary" onClick={() => void inbox.refresh()}>Try again</button></div>}
       {saveError && <p role="alert">{saveError}</p>}
       {items && !items.length && !error && <p>You’re all caught up. New updates will appear here.</p>}

@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../shared/LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AdminStatus } from '../owner/AdminUI'
@@ -89,7 +90,7 @@ export default function SupportConversation({ role, id, initialDetail, busy, set
   if (loadError) return <div className="ux-status" data-tone="error" role="alert">
     <p>{loadError}</p><button type="button" className="admin-secondary" onClick={refresh}>Retry loading conversation</button>
   </div>
-  if (!detail) return <p role="status">Loading conversation…</p>
+  if (!detail) return <LoadingSkeleton variant="detail" label="Loading conversation" />
   const { request, events } = detail
   const resolved = request.status === 'RESOLVED'
   return <section className="registration-form support-conversation" aria-label="Support conversation">
