@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AuthField, WelcomePanel } from './AuthShared'
+import { AuthField } from './AuthShared'
+import { PublicHeader } from './PublicHeader'
 import { useFormFeedback } from '../../shared/FormFeedback'
 import { api, ApiError } from './registrationApi'
+import { publicAuthError } from './publicAuthErrors'
 import { clearWorkspaceSession } from '../../app/workspaceSession'
 import artwork from './auth-artwork.json'
 
@@ -14,7 +16,11 @@ export default function PasswordRecovery({ token }: { token?: string }) {
   const [requested, setRequested] = useState<{ localDelivery: boolean }>()
   const [linkUnavailable, setLinkUnavailable] = useState(completing && !/^[A-Za-z0-9_-]{43}$/.test(token))
   const feedback = useFormFeedback()
-  useEffect(() => { document.title = `${title} | Haruhay` }, [title])
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    document.title = `${title} | Haruhay`
+    heading.current?.focus({ preventScroll: true })
+  }, [title])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,20 +54,20 @@ export default function PasswordRecovery({ token }: { token?: string }) {
         form.reset()
         setLinkUnavailable(true)
       } else {
-        setError(error instanceof Error ? error.message : 'Password recovery is unavailable. Try again.')
+        setError(publicAuthError(error, 'We could not complete this password reset step. Please try again.'))
       }
     } finally {
       setBusy(false)
     }
   }
 
-  return <main className="auth-shell live-auth" data-design-node="18:217">
-    <WelcomePanel screen="reset" />
-    <section className="form-panel reset editorial-auth-form" aria-labelledby="password-recovery-title">
+  return <div className="auth-shell live-auth">
+    <PublicHeader page="recovery" />
+    <main className="form-panel reset editorial-auth-form" aria-labelledby="password-recovery-title" data-design-node="247:3244">
       <div className="auth-content">
         <header className="auth-header">
           <p className="editorial-auth-eyebrow">Account recovery</p>
-          <h1 id="password-recovery-title">{title}</h1>
+          <h1 id="password-recovery-title" ref={heading} tabIndex={-1}>{title}</h1>
           <p>{completing ? 'Use at least 12 characters for your new password.' : 'Enter your sign-in email to request a secure reset link.'}</p>
         </header>
         {linkUnavailable ? <div className="onboarding-auth-status">
@@ -95,6 +101,6 @@ export default function PasswordRecovery({ token }: { token?: string }) {
           <a href="#/login">Back to sign in <span aria-hidden="true">→</span></a>
         </nav>
       </div>
-    </section>
-  </main>
+    </main>
+  </div>
 }

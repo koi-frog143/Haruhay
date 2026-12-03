@@ -8,10 +8,17 @@ export type InvitationInfo = { propertyName: string; roomLabel: string; capacity
 export type Delivery = { delivery: 'LOCAL_FILE' | 'SMTP_ACCEPTED' | 'NOT_REQUIRED' | 'FAILED' }
 export type AuditEvent = { event: string; occurred_at: string; actor_email: string | null; reason: string | null }
 export type Property = { id: string; name: string; sample?: boolean; billing_due_day?: number; billing_grace_days?: number }
-export type Admission = Application & { offers?:RoomOffer[]; reviewed_at: string | null; property_id: string; room_id: string | null; activation_pending: boolean; code_expires_at: string | null; failed_attempts: number | null; tenancy_id: string | null; tenancy_status: 'ACTIVE' | 'ENDED' | null; tenancy_started_at: string | null; tenancy_ended_at: string | null; tenancy_offer?: RoomOffer | null }
+export type Admission = Application & { offers?:RoomOffer[]; submitted_at?: string; reviewed_at: string | null; property_id: string; room_id: string | null; activation_pending: boolean; code_expires_at: string | null; failed_attempts: number | null; tenancy_id: string | null; tenancy_status: 'ACTIVE' | 'ENDED' | null; tenancy_started_at: string | null; tenancy_ended_at: string | null; tenancy_offer?: RoomOffer | null }
 export class ApiError extends Error {
-  status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  readonly status: number
+  readonly code?: string
+  readonly fields: { field: string; message: string }[]
+  constructor(status: number, message: string, code?: string, fields: { field: string; message: string }[] = []) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.fields = fields
+  }
 }
 type Csrf = { headerName: string; token: string }
 let csrfRequest: Promise<Csrf> | null = null
@@ -37,8 +44,12 @@ export async function api<T>(path: string, body?: object | URLSearchParams | For
     body: body === undefined ? undefined : body instanceof URLSearchParams || body instanceof FormData ? body : JSON.stringify(body),
   })
   if (response.status === 204) return undefined as T
-  const data = await response.json().catch(() => ({ message: 'The backend is unavailable. Start Spring Boot and try again.' })) as { message?: string; fields?: { field: string; message: string }[] }
-  if (!response.ok) throw new ApiError(response.status, (data.message || 'Request failed.') + (data.fields ? ' ' + data.fields.map(f => f.field + ': ' + f.message).join('; ') : ''))
+  const data = await response.json().catch(() => ({ message: 'The backend is unavailable. Start Spring Boot and try again.' })) as { message?: string; code?: string; fields?: { field: string; message: string }[] }
+  if (!response.ok) {
+    const fields = Array.isArray(data.fields) ? data.fields.filter(field => typeof field?.field === 'string' && typeof field.message === 'string') : []
+    const message = (data.message || 'Request failed.') + (fields.length ? ' ' + fields.map(f => f.field + ': ' + f.message).join('; ') : '')
+    throw new ApiError(response.status, message, data.code, fields)
+  }
   return data as T
 }
 export function deliveryText(result: Delivery) {

@@ -8,13 +8,15 @@
 .hs-view-controls a { padding: 7px 10px; border-radius: 8px; color: var(--hs-muted); font-size: 12px; font-weight: 600; }
 .hs-view-controls a[aria-current] { background: var(--hs-surface); color: var(--ink); }
 .hs-preview-note { color: var(--hs-muted); font-size: 12px; line-height: 19px; margin: 16px 0 -16px; }
-.hs-hero { position: relative; display: flex; gap: 19px; min-height: 155px; align-items: start; margin-top: 36px; padding: 26px 26px 15px; border-radius: 17px; background: var(--hs-soft); overflow: hidden; }
+.hs-hero { display: flex; gap: 16px; align-items: start; margin-top: 28px; padding: 22px 24px; border-radius: 17px; background: var(--hs-soft); }
 .hs-hero > img:first-child { flex: 0 0 39px; }
-.hs-hero > div { position: relative; z-index: 1; padding-top: 3px; padding-right: 80px; }
+.hs-hero > div { min-width: 0; padding-top: 3px; }
 .hs-hero h2 { margin: 0; font-size: 24px; line-height: 35px; }
 .hs-hero p { margin: 10px 0 15px; color: var(--hs-muted); font-size: 14px; line-height: 20px; }
-.hs-hero-badge { display: inline-block; min-width: 211px; padding: 7px 12px; border-radius: 15px; background: var(--hs-surface); color: var(--blue); font-size: 11px; font-weight: 600; line-height: 17px; text-align: center; }
-.hs-stars { position: absolute; right: 96px; top: 14px; }
+.hs-summary-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.hs-summary-counts > div { display: flex; align-items: baseline; gap: 8px; padding: 5px 9px; border-radius: 8px; background: var(--hs-surface); }
+.hs-summary-counts dt { font-size: 13px; color: var(--hs-muted); }
+.hs-summary-counts dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
 .hs-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 25px 0 18px; }
 .hs-section-heading h2 { margin: 0; font-size: 18px; line-height: 26px; }
 .hs-section-heading > button { padding: 4px; background: transparent; color: var(--blue); font-size: 12px; font-weight: 600; }
@@ -45,7 +47,8 @@
 .hs-tabs { display: flex; gap: 8px; margin: 24px 0 20px; border-bottom: 1px solid var(--hs-line); overflow-x: auto; }
 .hs-tabs button { flex-shrink: 0; min-height: 46px; padding: 10px 14px; border-bottom: 2px solid transparent; background: transparent; color: var(--hs-muted); font-size: 14px; }
 .hs-tabs button[aria-current] { border-color: var(--blue); color: var(--ink); font-weight: 700; }
-.hs-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.hs-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.hs-toolbar label { display: grid; gap: 6px; color: var(--ink); font-size: .875rem; font-weight: 600; }
 .hs-toolbar label:first-child { flex: 1; min-width: min(240px, 100%); }
 .hs-form input:not([type="checkbox"]), .hs-form select, .hs-toolbar input, .hs-toolbar select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--hs-line); border-radius: 10px; background: var(--hs-surface); color: var(--ink); font: inherit; font-size: 14px; }
 .hs-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--hs-line); border-radius: 17px; background: var(--hs-surface); }
@@ -92,8 +95,8 @@
 .hs-list-item h3 { margin: 0; overflow-wrap: anywhere; font-size: 16px; }
 .hs-list-item p { margin: 6px 0; color: var(--hs-muted); font-size: 13px; }
 .hs-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 1180px) { .hs-heading { flex-wrap: wrap; } .hs-hero > div { padding-right: 0; } .hs-stars { right: 20px; opacity: .5; } .hs-card-footer { flex-wrap: wrap; } .hs-card-footer .hs-button { width: auto; } }
-@media (max-width: 700px) { .hs-pickup-grid, .hs-form { grid-template-columns: minmax(0, 1fr); } .hs-hero { margin-top: 28px; padding: 22px; gap: 14px; } .hs-hero h2 { font-size: 21px; line-height: 30px; } .hs-hero > img:first-child { flex-basis: 39px; } .hs-stars { display: none; } .hs-collected-card > div { align-items: start; flex-direction: column; } .hs-collected-card p { margin-top: 16px; } .hs-match { align-items: start; flex-direction: column; } .hs-toolbar { align-items: stretch; flex-direction: column; } .hs-tabs button { padding-inline: 10px; font-size: 12px; } .hs-dialog { padding: 22px; } .hs-dialog-heading h2 { font-size: 21px; } .hs-preview-note { margin-bottom: 0; } .hs-hero-badge { min-width: 0; } }
+@media (max-width: 1180px) { .hs-heading { flex-wrap: wrap; } .hs-card-footer { flex-wrap: wrap; } .hs-card-footer .hs-button { width: auto; } }
+@media (max-width: 700px) { .hs-pickup-grid, .hs-form { grid-template-columns: minmax(0, 1fr); } .hs-hero { padding: 16px; gap: 12px; } .hs-hero h2 { font-size: 21px; line-height: 30px; } .hs-collected-card > div { align-items: start; flex-direction: column; } .hs-collected-card p { margin-top: 16px; } .hs-match { align-items: start; flex-direction: column; } .hs-toolbar { align-items: stretch; flex-direction: column; } .hs-tabs button { padding-inline: 10px; font-size: 12px; } .hs-dialog { padding: 22px; } .hs-dialog-heading h2 { font-size: 21px; } .hs-preview-note { margin-bottom: 0; } }
 
 
 .hs-table thead th { white-space: nowrap; }

@@ -24,6 +24,7 @@ try {
     window.sessionResponse = 200
     window.holdSessionResponse = false
     window.maintenanceTickets = []
+    window.collectionMonths = {}
     const identity = { id: 'test-' + role, role, email: 'test@example.test',
       full_name: role === 'OWNER' ? 'Test Owner' : 'Test Resident', contact: '', email_verified: true }
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -35,8 +36,12 @@ try {
       }
       if (url === '/api/account/admissions') return json([{ id: 'stay', status: 'APPROVED', tenancy_status: 'ACTIVE', property_name: 'Test House', room_label: '101' }])
       if (url === '/api/resident/notifications/unread-count') return json({ unread: 0 })
-      if (url === '/api/owner/payment-collections') return json({ outstanding: 0, period: '2026-11', months: {} })
+      if (url === '/api/owner/payment-collections') return json({ outstanding: 0, period: '2026-12', months: window.collectionMonths })
       if (url === '/api/maintenance/tickets') return json(window.maintenanceTickets)
+      if (url.startsWith('/api/maintenance/tickets/')) {
+        const ticket = window.maintenanceTickets.find(item => url.endsWith('/' + item.id))
+        if (ticket) return json({ ...ticket, activity: [], photos: [] })
+      }
       if (typeof url === 'string' && url.startsWith('/api/')) return json([])
       return realFetch(url, init)
     }
@@ -111,6 +116,82 @@ try {
     await browser.viewport(1440)
   })
 
+  await browser.check('Owner maintenance restores its filter and scroll through a record and browser history', async () => {
+    await browser.viewport(1440, 600)
+    await browser.evaluate(`window.maintenanceTickets = Array.from({ length: 20 }, (_, index) => ({
+      ...window.maintenanceTickets[0], id: 'repair-' + index, ticket_number: 'MT-' + (index + 101),
+      description: 'Faucet repair ' + index
+    }))`)
+    await browser.click('.maintenance-inline-actions button:last-child')
+    const search = '.maintenance-live-toolbar input[type=search]'
+    await browser.fill(search, 'faucet')
+    const last = '.maintenance-list tbody tr:last-child a'
+    await waitFor('document.querySelectorAll(".maintenance-list tbody tr").length === 20')
+    await browser.evaluate(`document.querySelector(${JSON.stringify(last)}).scrollIntoView({ block: "center" })`)
+    await browser.pause(180)
+    const scrollTop = await browser.evaluate('scrollY')
+    assert.ok(scrollTop > 0)
+    assert.ok(Math.abs(await browser.evaluate('document.querySelector(".admin-sidebar").getBoundingClientRect().top')) <= 1)
+    await browser.click(last)
+    await waitFor('!!document.querySelector(".maintenance-back")')
+    await waitFor('scrollY === 0')
+    for (let time = 0; time < 2; time++) {
+      await browser.evaluate('history.back()')
+      await heading('Maintenance queue')
+      await waitFor(`Math.abs(scrollY - ${scrollTop}) <= 1`)
+      assert.equal(await browser.evaluate(`document.querySelector(${JSON.stringify(search)}).value`), 'faucet')
+      await browser.evaluate('history.forward()')
+      await waitFor('!!document.querySelector(".maintenance-back")')
+    }
+    await browser.viewport(1440)
+  })
+
+  await browser.check('Collection trend sits close to the review queue and fits twelve months on a phone', async () => {
+    await browser.click('a[href="#/admin/dashboard"]')
+    await waitFor('Boolean(document.querySelector(".admin-chart-empty"))')
+    const emptyChart = await browser.evaluate(`(() => {
+      const queue = document.getElementById('attention-heading').closest('section')
+      const chart = document.querySelector('.admin-chart').getBoundingClientRect()
+      return { gap: chart.top - queue.getBoundingClientRect().bottom, height: chart.height }
+    })()`)
+    assert.ok(emptyChart.gap > 0 && emptyChart.gap <= 20)
+    assert.ok(emptyChart.height < 160)
+    assert.equal(await browser.evaluate('!!document.querySelector(".admin-bars")'), false)
+    await browser.screenshot('collection-trend-empty')
+
+    await browser.evaluate('window.collectionMonths = { "2026-01": 3500, "2026-05": -700, "2026-12": 1200 }')
+    await browser.click('a[href="#/admin/billing"]')
+    await heading('Billing overview')
+    await browser.click('.admin-heading .payment-live-actions button')
+    await waitFor('document.querySelectorAll(".admin-bar-column").length === 12')
+    await browser.evaluate('document.querySelector(".admin-toast button")?.click()')
+    for (const width of [1440, 768, 390]) {
+      await browser.viewport(width)
+      assert.equal(await browser.evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+      const chart = await browser.evaluate(`(() => {
+        const bars = document.querySelector('.admin-bars')
+        const months = [...bars.querySelectorAll('small')].map(month => month.getBoundingClientRect())
+        const heights = [...bars.querySelectorAll('.admin-bar-column > span')].map(bar => bar.getBoundingClientRect().height)
+        return { height: bars.offsetHeight, overlaps: months.some((month, i) => i && month.left < months[i-1].right), heights }
+      })()`)
+      assert.ok(chart.height <= 164)
+      assert.equal(chart.overlaps, false)
+      assert.ok(chart.heights[0] > chart.heights[11] && chart.heights[11] > chart.heights[4])
+      await browser.evaluate('document.querySelector(".admin-chart").scrollIntoView({ block: "center" })')
+      await browser.screenshot('collection-trend-' + width)
+    }
+    await browser.evaluate('document.querySelector(".admin-chart-values summary").focus()')
+    assert.equal(await browser.evaluate('document.activeElement.matches(".admin-chart-values summary")'), true)
+    const space = { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 }
+    await browser.send('Input.dispatchKeyEvent', { ...space, type: 'keyDown', text: ' ' })
+    await browser.send('Input.dispatchKeyEvent', { ...space, type: 'keyUp' })
+    await waitFor('document.querySelector(".admin-chart-values").open')
+    assert.equal(await browser.evaluate('document.querySelectorAll(".admin-chart-values dd").length'), 12)
+    assert.equal(await browser.evaluate('document.querySelectorAll(".admin-chart-values dd")[4].textContent'), '-₱700.00')
+    assert.equal(await browser.evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+    await browser.viewport(1440)
+  })
+
   await browser.check('Expired sessions clear the workspace and return to sign-in', async () => {
     await browser.evaluate('window.workspaceClockOffset += 31000; window.sessionResponse = 401')
     await browser.click('a[href="#/admin/dashboard"]')
@@ -122,6 +203,41 @@ try {
   await browser.viewport(390)
   await browser.send('Page.navigate', { url: browser.origin + '/?resident#/resident/dashboard' })
   await heading('Welcome home, Test')
+  await browser.check('Resident navigation stays visible at desktop and returns focus when dismissed at narrow widths', async () => {
+    for (const [width, height] of [[1920, 700], [1440, 600], [1152, 420]]) {
+      await browser.viewport(width, height)
+      await browser.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+      await waitFor('scrollY > 0')
+      await browser.evaluate('document.querySelector(".resident-support-link").focus()')
+      await browser.tab()
+      assert.equal(await browser.evaluate('document.activeElement.classList.contains("resident-signout")'), true)
+      await waitFor('document.querySelector(".resident-signout").getBoundingClientRect().bottom <= innerHeight + 1')
+      const visible = await browser.evaluate(`(() => {
+        const rail = document.querySelector('.resident-sidebar')
+        const bottom = rail.querySelector('.resident-signout')
+        const bounds = rail.getBoundingClientRect()
+        return { top: bounds.top, bottom: bounds.bottom, signout: bottom.getBoundingClientRect().bottom,
+          support: !!rail.querySelector('.resident-support-link').getClientRects().length, viewport: innerHeight }
+      })()`)
+      assert.ok(Math.abs(visible.top) <= 1)
+      assert.ok(Math.abs(visible.bottom - visible.viewport) <= 1)
+      assert.ok(visible.signout <= visible.viewport + 1)
+      assert.ok(visible.support)
+    }
+    for (const width of [768, 390, 320]) {
+      await browser.viewport(width, 600)
+      await browser.evaluate('window.scrollTo(0, 0)')
+      const menu = 'button[aria-label="Open resident navigation"]'
+      await browser.click(menu)
+      await waitFor('document.activeElement.closest(".resident-sidebar") !== null')
+      await browser.tab(true)
+      assert.match(await browser.evaluate('document.activeElement.textContent'), /Sign out/)
+      await browser.escape()
+      await waitFor(`document.activeElement === document.querySelector(${JSON.stringify(menu)})`)
+      assert.equal(await browser.evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+    }
+    await browser.viewport(390)
+  })
   await browser.check('Resident navigation at phone width reuses the session across billing and profile', async () => {
     await browser.evaluate('window.observeWorkspaceNavigation()')
     const requests = await browser.evaluate('window.accountRequests')

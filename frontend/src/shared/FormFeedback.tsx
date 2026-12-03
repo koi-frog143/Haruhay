@@ -17,8 +17,13 @@ export function useFormFeedback() {
   const formRef = useRef<HTMLFormElement | null>(null)
   const summaryRef = useRef<HTMLDivElement>(null)
 
-  function validate(form: HTMLFormElement, extra: FieldError[] = []) {
+  function report(form: HTMLFormElement, next: FieldError[]) {
     formRef.current = form
+    setErrors(next)
+    if (next.length) requestAnimationFrame(() => summaryRef.current?.focus())
+  }
+
+  function validate(form: HTMLFormElement, extra: FieldError[] = []) {
     const fields = Array.from(form.elements).filter((field): field is Field =>
       field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)
     const invalid = fields.filter(field => field.name && field.willValidate && !field.validity.valid).map(field => ({
@@ -27,8 +32,7 @@ export function useFormFeedback() {
       message: field.validationMessage,
     }))
     const next = [...invalid, ...extra.filter(error => !invalid.some(field => field.name === error.name))]
-    setErrors(next)
-    if (next.length) requestAnimationFrame(() => summaryRef.current?.focus())
+    report(form, next)
     return next.length === 0
   }
 
@@ -55,5 +59,5 @@ export function useFormFeedback() {
     }}>{error.label}: {error.message}</a></li>)}</ul>
   </div>
 
-  return { validate, fieldProps, fieldError, summary, clear }
+  return { validate, report, fieldProps, fieldError, summary, clear, reset: () => setErrors([]) }
 }

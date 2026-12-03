@@ -128,4 +128,27 @@ export function RoomManager({rooms,onSaved}:{rooms:RoomTerms[];onSaved:()=>void}
 }
 function ChargeEditor({initial,onChange}:{initial:Charge[];onChange:(value:Charge[])=>void}){const[charges,setCharges]=useState(initial);function update(value:Charge[]){setCharges(value);onChange(value)}return <fieldset><legend>Additional charges</legend><input type="hidden" name="charges" value={JSON.stringify(charges)}/>{charges.map((c,i)=><div className="room-charge-editor" key={i}><label>Charge name<input required maxLength={120} value={c.name} onChange={e=>update(charges.map((r,n)=>n===i?{...r,name:e.target.value}:r))}/></label><label>Billing basis<select value={c.basis} onChange={e=>update(charges.map((r,n)=>n===i?{...r,basis:e.target.value,amount:null}:r))}>{['INCLUDED','FIXED_MONTHLY','FIXED_MOVE_IN','USAGE_BASED','TO_CONFIRM'].map(b=><option key={b} value={b}>{{INCLUDED:'Included in rent',FIXED_MONTHLY:'Fixed monthly charge',FIXED_MOVE_IN:'One-time move-in charge',USAGE_BASED:'Based on usage',TO_CONFIRM:'To be confirmed'}[b]}</option>)}</select></label>{c.basis.startsWith('FIXED_')&&<label>Amount (PHP)<input type="number" min="0" step="0.01" required value={c.amount??''} onChange={e=>update(charges.map((r,n)=>n===i?{...r,amount:e.target.value===''?null:Number(e.target.value)}:r))}/></label>}<label>Explanation<input maxLength={500} required={['TO_CONFIRM','USAGE_BASED'].includes(c.basis)} value={c.notes} onChange={e=>update(charges.map((r,n)=>n===i?{...r,notes:e.target.value}:r))}/></label><button type="button" className="admin-secondary" onClick={()=>update(charges.filter((_,n)=>n!==i))}>Remove charge</button></div>)}<button type="button" className="admin-secondary" onClick={()=>update([...charges,{name:'',basis:'TO_CONFIRM',amount:null,notes:''}])}>Add charge</button></fieldset>}
 
-export function ConfirmedAgreement(){const [offers,setOffers]=useState<RoomOffer[]>([]),[error,setError]=useState('');useEffect(()=>{let active=true;api<RoomOffer[]>('/resident/agreements').then(r=>{if(active)setOffers(r)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[]);return <section className="application-card room-agreement"><h2>Your confirmed room agreement</h2>{error&&<p role="alert">{error}</p>}{offers.map(o=><details key={o.id}><summary>{o.terms.label} / Accepted offer {o.version}</summary><Terms room={o.terms}/></details>)}{!error&&!offers.length&&<p>No digital room terms are recorded for this tenancy.</p>}</section>}
+export function ConfirmedAgreement() {
+  const [offers, setOffers] = useState<RoomOffer[]>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    api<RoomOffer[]>('/resident/agreements').then(records => {
+      if (active) setOffers(records)
+    }).catch((failure: Error) => {
+      if (active) setError(failure.message)
+    })
+    return () => { active = false }
+  }, [])
+
+  return <section className="application-card room-agreement">
+    <h2>Your confirmed room agreement</h2>
+    {error && <p role="alert">{error}</p>}
+    {!error && !offers && <p role="status">Loading your room agreement…</p>}
+    {offers?.length === 0 && <p>No digital room terms are recorded for this tenancy.</p>}
+    {offers?.map(offer => <details key={offer.id}>
+      <summary>{offer.terms.label} / Accepted offer {offer.version}</summary>
+      <Terms room={offer.terms} />
+    </details>)}
+  </section>
+}

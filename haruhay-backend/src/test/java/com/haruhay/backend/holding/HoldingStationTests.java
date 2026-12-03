@@ -118,6 +118,13 @@ class HoldingStationTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].residentName").value("Resident One"))
             .andExpect(jsonPath("$[0].pin").value(org.hamcrest.Matchers.matchesPattern("\\d{6}")));
+        mvc.perform(get("/api/resident/notifications").with(user(residentEmail).roles("APPLICANT")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].type").value("HOLDING"))
+            .andExpect(jsonPath("$[0].title").value("Package ready for pickup"));
+        mvc.perform(get("/api/logbook/notifications").with(user(ownerEmail).roles("OWNER")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
         mvc.perform(get("/api/owner/holding-items").with(user(residentEmail).roles("APPLICANT")))
             .andExpect(status().isForbidden());
     }
@@ -136,13 +143,28 @@ class HoldingStationTests {
         assertThat(db.queryForObject("SELECT status FROM holding_items WHERE id=?", String.class, id)).isEqualTo("READY");
 
         String verified = unverified.replace("\"verifiedId\":false", "\"verifiedId\":true");
+        String pickupCode = db.queryForObject("SELECT pickup_pin FROM holding_items WHERE id=?", String.class, id);
+        String wrong = "000000".equals(pickupCode) ? "000001" : "000000";
         mvc.perform(post(base).with(user(ownerEmail).roles("OWNER")).with(csrf())
-                .contentType("application/json").content(verified))
+                .contentType("application/json").content(verified.replace("}", ",\"pickupCode\":\"" + wrong + "\"}")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_PICKUP_CODE"));
+        assertThat(db.queryForObject("SELECT status FROM holding_items WHERE id=?", String.class, id)).isEqualTo("READY");
+        mvc.perform(post(base).with(user(ownerEmail).roles("OWNER")).with(csrf())
+                .contentType("application/json").content(verified.replace("}", ",\"pickupCode\":\"" + pickupCode + "\"}")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("Claimed"))
             .andExpect(jsonPath("$.history[1]").value(org.hamcrest.Matchers.containsString("1234")));
         assertThat(db.queryForObject("SELECT id_last_four FROM holding_items WHERE id=?", String.class, id)).isEqualTo("1234");
         assertThat(db.queryForObject("SELECT receipt_confirmed FROM holding_items WHERE id=?", Boolean.class, id)).isTrue();
+        mvc.perform(post(base).with(user(ownerEmail).roles("OWNER")).with(csrf())
+                .contentType("application/json").content(verified))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("ITEM_NOT_READY"));
+        mvc.perform(get("/api/resident/notifications").with(user(residentEmail).roles("APPLICANT")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].title").value("Package collected"))
+            .andExpect(jsonPath("$.length()").value(2));
 
         mvc.perform(post("/api/owner/holding-items/" + id + "/delete")
                 .with(user(ownerEmail).roles("OWNER")).with(csrf()))

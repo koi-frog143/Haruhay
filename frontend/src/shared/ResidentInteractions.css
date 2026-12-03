@@ -33,7 +33,6 @@
 .community-card-open:hover { border-color: var(--blue); }
 .resident-search:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-.resident-sidebar { max-height: 100svh; overflow-y: auto; }
 .resident-search-launch { display: none; }
 @media (max-width: 480px) {
   .resident-dialog { padding: 20px; }

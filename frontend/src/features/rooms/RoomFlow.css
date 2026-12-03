@@ -39,3 +39,4 @@
 .room-editor > p { margin:0; font-size:13px; line-height:1.7; color:var(--muted); }
 .room-editor fieldset legend { font-size:13px; font-weight:600; padding:0 6px; }
 .room-review-summary { padding:22px; }
+.room-agreement summary + .room-terms { margin-block-start: 12px; }

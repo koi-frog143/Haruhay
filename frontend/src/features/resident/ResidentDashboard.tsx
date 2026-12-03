@@ -3,6 +3,7 @@ import { getWorkspaceSession } from '../../app/workspaceSession'
 import { useWorkspaceData } from '../../shared/workspaceStore'
 import { useHoldingState } from '../holding/holdingData'
 import { getMaintenanceTickets } from '../maintenance/maintenanceData'
+import { maintenanceSnapshot, ticketPath, ticketTitle } from '../maintenance/maintenanceApi'
 import { getCurrentResident } from '../owner/residentsData'
 import { liveVisitorRecords, visitLabel } from '../visitors/visitorApi'
 import ResidentLayout from './ResidentLayout'
@@ -24,13 +25,25 @@ export default function ResidentDashboard() {
   const live = useWorkspaceData(getWorkspaceSession)
   const tickets = useWorkspaceData(getMaintenanceTickets).filter(ticket => ticket.status !== 'Resolved')
   const bill = useWorkspaceData(getBillingSummary)
-  const visit = useWorkspaceData(liveVisitorRecords)[0]
+  const visits = useWorkspaceData(liveVisitorRecords)
+  const repair = useWorkspaceData(() => maintenanceSnapshot().tickets.find(ticket => ticket.status === 'READY' && ticket.resident_can_update))
+  const readyVisit = visits.find(visit => visit.display_status === 'EXPECTED')
+  const visit = readyVisit ?? visits[0]
   const resident = useWorkspaceData(getCurrentResident)
   const terms = live?.applications.find(stay => stay.tenancy_status === 'ACTIVE')?.tenancy_offer?.terms
   const pickupCount = holding.items.filter(item => item.status === 'Ready').length
   const readyItem = holding.items.find(item => item.status === 'Ready')
-  const due = bill.posted && bill.balance > 0
-  const showPickup = !due && pickupCount > 0
+  const due = !live?.paymentError && bill.posted && bill.balance > 0
+  const nextAction = due ? {
+    title: 'Next up: your bill', text: bill.timing, label: 'View bill', href: '#/resident/payments',
+  } : repair ? {
+    title: 'Confirm your repair', text: ticketTitle(repair) + ' is ready for your confirmation.', label: 'Review repair', href: ticketPath('resident', repair.id),
+  } : readyItem ? {
+    title: 'Ready for pickup', text: pickupCount === 1 ? readyItem.description + ' · Shelf ' + readyItem.slot : pickupCount + ' packages waiting at the front desk.',
+    label: 'View packages', href: '#/resident/holding-station',
+  } : readyVisit ? {
+    title: 'Your guest pass is ready', text: readyVisit.full_name, label: 'View visit', href: '#/resident/logbook?visit=' + encodeURIComponent(readyVisit.id),
+  } : null
   const roomNumber = resident.room.replace(/^room\s+/i, '') || resident.room
   const firstName = live?.account.nickname || resident.fullName.trim().split(/\s+/u)[0]
   useEffect(() => { document.title = 'Resident dashboard | Haruhay' }, [])
@@ -49,13 +62,15 @@ export default function ResidentDashboard() {
       <div className="editorial-dashboard editorial-resident-dashboard">
         <div className="editorial-resident-main">
           <section className="admin-panel editorial-next-task">
-            <h2>{due ? 'Next up: your bill' : showPickup ? 'Ready for pickup' : 'Your next bill'}</h2>
-            {live?.paymentError ? <p role="alert">{live.paymentError}</p> : due ? <>
+            <h2>{nextAction?.title ?? (live?.paymentError || holdingError ? 'Latest updates' : 'You’re all caught up')}</h2>
+            {due && <>
               <span className="editorial-label" data-tone="warning">Due {bill.dueLabel}</span>
               <strong className="editorial-balance">{money(bill.balance)}</strong>
-              <p>{bill.outstanding > 0 ? 'Total outstanding' : 'Remaining on your ' + bill.period + ' bill'} · {bill.timing}</p>
-            </> : <p>{showPickup ? pickupCount + (pickupCount === 1 ? ' item is' : ' items are') + ' waiting at the Holding Station.' : bill.timing}</p>}
-            <a className="admin-primary" href={showPickup ? '#/resident/holding-station' : '#/resident/payments'}>{showPickup ? 'View packages' : 'View payments'}</a>
+            </>}
+            {nextAction && <><p>{due && (bill.outstanding > 0 ? 'Total outstanding · ' : 'Remaining on your ' + bill.period + ' bill · ')}{nextAction.text}</p>
+              <a className="admin-primary" href={nextAction.href}>{nextAction.label}</a></>}
+            {live?.paymentError ? <p role="alert">{live.paymentError} <a href="#/resident/payments">Open billing</a></p>
+              : !nextAction && <p>{bill.timing}. <a href="#/resident/payments">View billing history</a></p>}
           </section>
           <section className="admin-panel editorial-attention">
             <h2>Recent activity</h2>
@@ -65,7 +80,7 @@ export default function ResidentDashboard() {
               <li><div><h3>Holding Station</h3><p>{holdingError || (readyItem ? readyItem.description + ' · Shelf ' + readyItem.slot : 'No packages ready for pickup')}</p></div>
                 <a className={pickupCount ? 'editorial-label' : ''} data-tone="success" href="#/resident/holding-station">{pickupCount ? pickupCount + ' ready for pickup' : 'View packages'}</a></li>
               <li><div><h3>Visitors</h3><p>{visit?.full_name || 'No visitor requests yet'}</p></div>
-                <a className={visit ? 'editorial-label' : ''} data-tone={visit?.display_status === 'EXPECTED' ? 'success' : 'blue'} href="#/resident/logbook">{visit ? visitLabel(visit) : 'Open logbook'}</a></li>
+                <a className={visit ? 'editorial-label' : ''} data-tone={visit?.display_status === 'EXPECTED' ? 'success' : 'blue'} href={visit ? '#/resident/logbook?visit=' + encodeURIComponent(visit.id) : '#/resident/logbook'}>{visit ? visitLabel(visit) : 'Open logbook'}</a></li>
             </ul>
           </section>
         </div>

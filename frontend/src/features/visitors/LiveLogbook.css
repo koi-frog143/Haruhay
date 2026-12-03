@@ -12,6 +12,41 @@
 @media(max-width:480px){.visitor-summary{grid-template-columns:1fr}.visitor-card,.visitor-metrics article{padding:18px}.visitor-live h1{font-size:27px}.guard-header{align-items:flex-start;flex-direction:column}}
 
 .visitor-desk-actions { justify-content: flex-start; }
+.visitor-owner-controls { display: grid; gap: 16px; }
+.visitor-front-desk { gap: 18px; overflow-wrap: anywhere; }
+.visitor-front-desk .visitor-heading h1 { font-size: clamp(27px, 3vw, 36px); letter-spacing: -.035em; }
+.visitor-desk-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 12px 20px;
+  align-items: end;
+  padding: 14px 16px;
+}
+.visitor-desk-controls .visitor-property-bar { border: 0; padding: 0; background: transparent; }
+.visitor-desk-controls .visitor-property-bar label { flex: 1 1 150px; min-width: 0; max-width: 280px; }
+.visitor-desk-controls .visitor-desk-tools { grid-column: 1 / -1; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.visitor-desk-controls button { min-height: 44px; }
+.visitor-front-desk .visitor-metrics { gap: 10px; }
+.visitor-front-desk .visitor-metrics .visitor-queue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  justify-items: start;
+  gap: 3px 10px;
+  min-height: 76px;
+  padding: 10px 12px;
+}
+.visitor-front-desk .visitor-metrics .visitor-queue img { grid-row: span 2; align-self: center; width: 34px; height: 34px; padding: 7px; }
+.visitor-front-desk .visitor-metrics .visitor-queue strong { font-variant-numeric: tabular-nums; margin: 0; line-height: 1.15; }
+.visitor-front-desk .visitor-metrics .visitor-queue span { font-size: 13px; }
+.visitor-front-desk .visitor-card { padding: 16px; }
+@media (max-width: 860px) {
+  .visitor-desk-controls { grid-template-columns: minmax(0, 1fr); align-items: start; }
+}
+@media (max-width: 420px) {
+  .visitor-front-desk .visitor-metrics .visitor-queue { grid-template-columns: minmax(0, 1fr); }
+  .visitor-front-desk .visitor-metrics .visitor-queue img { display: none; }
+}
 .guard-shell .guard-header .guard-brand img { width: 156px; height: auto; }
 .guard-header .guard-brand strong { color: var(--muted); font-size: .875rem; }
 .visitor-results, .visitor-record, .visitor-share, .visitor-schedule { display: grid; gap: 12px; }

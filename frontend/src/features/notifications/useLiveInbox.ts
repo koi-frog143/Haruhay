@@ -6,7 +6,7 @@ import { useVisitorUpdates } from '../visitors/useVisitorUpdates'
 
 export type Notice = {
   id: string
-  type: 'ANNOUNCEMENT' | 'MAINTENANCE' | 'PAYMENT_APPROVED' | 'PAYMENT_DECLINED' | 'PAYMENT_REVERSED' | 'PAYMENT_REPORTED' | 'VISITOR' | 'SUPPORT'
+  type: 'ANNOUNCEMENT' | 'MAINTENANCE' | 'PAYMENT_APPROVED' | 'PAYMENT_DECLINED' | 'PAYMENT_REVERSED' | 'PAYMENT_REPORTED' | 'VISITOR' | 'SUPPORT' | 'HOLDING'
   targetId: string
   title: string
   context: string
@@ -86,7 +86,7 @@ export function useLiveInbox(role: InboxRole, accountId: string | undefined) {
     const timer = window.setTimeout(() => void refresh(), 0)
     return () => { invalidate(); window.clearTimeout(timer) }
   }, [refresh])
-  useVisitorUpdates(Boolean(accountId), refresh, 12_000)
+  useVisitorUpdates(Boolean(accountId), refresh, 12_000, 'all')
   async function read(id?: string) {
     await (id ? api(inboxPath(role) + '/read', { id }) : api(inboxPath(role) + '/read-all', {}))
     await refresh()

@@ -1,0 +1,92 @@
+.live-auth > .form-panel.public-application-panel {
+  max-width: 1104px;
+  width: 100%;
+  padding: 48px 40px;
+  margin-inline: auto;
+}
+
+.live-auth > .form-panel.public-application-panel .auth-content { max-width: 100%; }
+.live-auth .public-application-panel .auth-header { margin-bottom: 20px; overflow-wrap: anywhere; }
+.live-auth .public-application-panel .auth-header h1 { margin-bottom: 8px; font-size: clamp(30px, 4vw, 36px); }
+.live-auth .auth-header .application-eyebrow,
+.application-room-summary .application-eyebrow { color: var(--clay); font-size: 13px; font-weight: 650; margin: 0 0 8px; }
+
+.public-application-panel .public-application-form {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.public-application-columns:has(.application-room-summary) {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  grid-template-areas: 'details room';
+}
+
+.public-application-columns .application-room-summary { grid-area: room; }
+.public-application-columns:has(.application-room-summary) .application-details-card { grid-area: details; }
+
+.application-room-picker,
+.public-application-form .application-details-card,
+.public-application-form .application-room-summary {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.public-application-form .application-room-summary { margin: 0; }
+.application-room-summary h2 { margin: 0 0 4px; font-size: 23px; line-height: 1.2; }
+.application-room-summary p { margin: 0; color: var(--muted); }
+.application-room-summary dl { border-top: 1px solid var(--line); margin: 16px 0 12px; padding-top: 10px; }
+.application-room-summary dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.application-room-summary dt { font-size: 13px; color: var(--muted); }
+.application-room-summary dd { margin: 0; text-align: end; font-size: 14px; font-weight: 650; }
+.application-room-actions { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.application-room-actions > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.application-details-title { font-size: 23px; margin: 0; }
+.application-details-card .application-contact-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.public-room-acceptance { padding: 12px; background: var(--public-page); border-radius: 8px; font-size: 13px; }
+.public-room-acceptance .room-check { margin: 0; min-height: 24px; }
+
+.live-auth > :is(.sign-in-panel, .application-confirmation) .auth-content {
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.live-auth > .editorial-auth-form.sign-in-panel .auth-form { padding: 0; border: 0; margin-top: 20px; }
+.live-auth > .sign-in-panel .editorial-account-fields { gap: 16px; }
+.live-auth :is(.sign-in-panel, .public-application-form) .form-field label { font-size: 14px; }
+.public-auth-switch { text-align: center; margin: 0; color: var(--muted); font-size: 14px; }
+.sign-in-panel .signup-entry { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.public-auth-switch a { font-weight: 700; text-decoration: underline; text-underline-offset: .15em; }
+.application-confirmation .admin-primary { width: 100%; margin-top: 16px; }
+
+@media (max-width: 767px) {
+  .live-auth > .form-panel.public-application-panel { padding: 24px 20px; }
+  .public-application-panel .public-application-form { gap: 16px; }
+  .public-application-columns:has(.application-room-summary) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'room' 'details';
+    gap: 16px;
+  }
+  .application-room-picker,
+  .public-application-form .application-details-card,
+  .public-application-form .application-room-summary { padding: 20px; }
+  .application-details-card .application-contact-fields { grid-template-columns: minmax(0, 1fr); }
+  .live-auth > :is(.sign-in-panel, .application-confirmation) .auth-content { padding: 24px; }
+}

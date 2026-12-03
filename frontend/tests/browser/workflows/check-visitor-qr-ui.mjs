@@ -110,6 +110,13 @@ try{
     await b.navigate('/admin/billing');await text('Front desk');assert.equal(await b.evaluate('location.hash'),'#/guard/logbook')
   })
   await b.check('Camera denial leads directly to guest search',async()=>{
+    await wait('!!document.querySelector(".visitor-desk-controls .admin-primary:not([disabled])")')
+    for (const width of [1920,1440,768,390,320]) {
+      await b.viewport(width)
+      assert.equal(await b.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth'), false)
+      await b.screenshot(width+'-guard-dashboard')
+    }
+    await b.viewport(390)
     await button('Scan pass');await b.send('Browser.setPermission',{permission:{name:'camera'},setting:'denied',origin:b.origin})
     await button('Start camera','dialog');await text('Camera unavailable or permission denied');await b.screenshot('390-camera-fallback')
     await button('Find guest','dialog');await wait('document.activeElement.type==="search"')

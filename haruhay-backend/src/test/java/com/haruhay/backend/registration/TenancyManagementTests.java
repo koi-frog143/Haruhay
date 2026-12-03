@@ -163,7 +163,7 @@ class TenancyManagementTests {
         assertThat(holding.search(OWNER,new HoldingStationController.SearchInquiry("Former resident","ID","1234",
             stay.application(),null,"Pick up item")).matches()).extracting(HoldingStationService.Item::id).containsExactly(parcel.id());
         assertThat(holding.release(OWNER,parcel.id(),new HoldingStationController.ReleaseItem("Former resident","Owner",
-            "ID","1234",true,false,true)).status()).isEqualTo("Claimed");
+            "ID","1234",true,false,true,null)).status()).isEqualTo("Claimed");
         maintenance.comment(OWNER,ticket,new MaintenanceService.Note("Repair remains scheduled"));
 
         var resident=user(RESIDENT).roles("APPLICANT");

@@ -145,7 +145,16 @@ try {
     await b.navigate('/admin/maintenance')
     await wait('location.hash==="#/technician/jobs"')
     assert.equal((await api('/owner/bills')).status, 403)
-    await open('technician')
+    await text('Up next')
+    const nextJob = '.maintenance-staff-jobs li[data-next] a'
+    assert.equal(await b.evaluate(`document.querySelector(${JSON.stringify(nextJob)}).getAttribute('href')`), '#' + path('technician'))
+    for (const width of [1920, 1440, 768, 390, 320]) {
+      await b.viewport(width)
+      assert.equal(await b.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth'), false)
+      await b.screenshot(width + '-technician-dashboard')
+    }
+    await b.click(nextJob)
+    await text('Activity timeline')
     await b.viewport(390); await geometry(); await b.screenshot('390-technician-job')
     await confirmAction('Start work', 'Start work')
     await text('Repair in progress')

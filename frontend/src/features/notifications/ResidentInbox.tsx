@@ -17,6 +17,7 @@ function destination(item: Notice, role: InboxRole) {
     case 'ANNOUNCEMENT': return announcementLink(item.targetId)
     case 'MAINTENANCE': return ticketPath(role === 'owner' ? 'owner' : 'resident', item.targetId)
     case 'VISITOR': return '#/' + (role === 'owner' ? 'admin' : role) + '/logbook?visit=' + id
+    case 'HOLDING': return '#/resident/holding-station'
     case 'SUPPORT': return role === 'owner' ? '#/admin/support?thread=' + id : '#/resident/support/' + id
     case 'PAYMENT_DECLINED': return '#/resident/payments/history?payment=' + id
     case 'PAYMENT_REPORTED': return '#/admin/payments/approvals?payment=' + id

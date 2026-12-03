@@ -2,7 +2,6 @@
   min-height: max(900px, 100svh);
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
-  overflow: clip;
   border-radius: 22px;
   background: var(--mist);
   color: var(--ink);
@@ -193,7 +192,7 @@
 .resident-metric-card > span:last-child { color: var(--muted); font-size: 12px; line-height: 18px; }
 
 .resident-explore { margin-top: 19px; }
-.resident-section-heading { display: flex; align-items: center; justify-content: space-between; max-width: calc(100% - 429px); }
+.resident-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
 .resident-section-heading h2 { margin: 0; color: var(--ink); font-size: 18px; line-height: 26px; }
 .resident-section-heading button { padding: 4px; background: transparent; color: var(--blue); font-size: 12px; font-weight: 600; }
 .resident-services-layout { display: grid; grid-template-columns: minmax(0, 1fr) 182px; gap: 16px; margin-top: 18px; }
@@ -243,7 +242,6 @@
   .resident-topbar-actions { gap: 12px; }
   .resident-search { width: 220px; }
   .resident-services-layout { grid-template-columns: minmax(0, 1fr) 170px; }
-  .resident-section-heading { max-width: calc(100% - 390px); }
 }
 
 @media (max-width: 980px) {
@@ -258,7 +256,6 @@
   .resident-topbar { padding: 0 24px; }
   .resident-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .resident-services-layout { grid-template-columns: minmax(0, 1fr); }
-  .resident-section-heading { max-width: 100%; }
   .resident-heads-up { min-height: 150px; margin-top: 0; }
 }
 

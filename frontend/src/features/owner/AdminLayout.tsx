@@ -49,7 +49,15 @@ export default function AdminLayout({ active, node, children, notice = '', onDis
     ...tickets.map(ticket => ({ title: ticket.title, detail: `${ticket.ticketNumber ?? ticket.id} · ${ticket.workflowStatus ?? ticket.status}`, href: `#/admin/maintenance/${ticket.id}` })),
   ]
   const results = query.trim() ? entries.filter(item => query.toLowerCase().trim().split(/\s+/u).every(term => `${item.title} ${item.detail}`.toLowerCase().includes(term))) : []
-  useEffect(() => { const media = matchMedia('(max-width: 980px)'); const update = () => setNarrow(media.matches); media.addEventListener('change', update); return () => media.removeEventListener('change', update) }, [])
+  useEffect(() => {
+    const media = matchMedia('(max-width: 980px)')
+    const update = () => {
+      setNarrow(media.matches)
+      if (!media.matches) setNavOpen(false)
+    }
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') { setNavOpen(false); setAccountOpen(false); if (document.activeElement?.closest('.admin-account-menu')) account.current?.focus() } }
     window.addEventListener('keydown', close)

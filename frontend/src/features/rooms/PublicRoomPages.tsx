@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { WelcomePanel } from '../auth/AuthShared'
+import { PublicHeader } from '../auth/PublicHeader'
 import type { Property } from '../auth/registrationApi'
 import type { RoomTerms } from './RoomFlow'
 import { publicRoomHref, usePublicRoomData } from './publicRoomData'
@@ -20,7 +20,7 @@ export default function PublicRoomPages({ query }: { query: URLSearchParams }) {
   const property = query.get('property') || ''
   const type = query.get('type') || ''
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const { data: room, error, loading, retry } = usePublicRoomData<RoomTerms>(roomId ? '/public/rooms/' + encodeURIComponent(roomId) : '')
+  const { data: room, error, unavailable, loading, retry } = usePublicRoomData<RoomTerms>(roomId ? '/public/rooms/' + encodeURIComponent(roomId) : '')
   const includedCharges = room?.charges.filter(charge => charge.basis === 'INCLUDED') ?? []
   useEffect(() => {
     document.title = (room?.label || (roomId ? 'Room details' : 'Find a room')) + ' | Haruhay'
@@ -29,7 +29,7 @@ export default function PublicRoomPages({ query }: { query: URLSearchParams }) {
   }, [room?.label, roomId])
 
   return <div className="public-rooms">
-    <WelcomePanel screen={roomId ? 'room-details' : 'register'} />
+    <PublicHeader page="rooms" />
     {roomId ? <main className="public-room-layout public-room-detail" data-design-node="176:118">
       <a href={publicRoomHref(property, type)} className="ux-quiet">Back to rooms</a>
       {room ? <div className="public-room-detail-grid">
@@ -37,6 +37,10 @@ export default function PublicRoomPages({ query }: { query: URLSearchParams }) {
           <Availability room={room} />
           <h1 ref={titleRef} tabIndex={-1}>{room.label}</h1>
           <p>{room.property_name} · {roomTypeLabel(room.room_type)} · Capacity {room.capacity}</p>
+          <dl className="public-room-price-overview">
+            <div><dt>Fixed monthly cost</dt><dd>{money(fixedMonthly(room))}</dd></div>
+            <div><dt>{room.estimate_incomplete ? 'Known move-in subtotal' : 'Estimated move-in total'}</dt><dd>{money(knownMoveIn(room))}</dd></div>
+          </dl>
           <section className="public-room-spaces">
             <h2>Room and shared spaces</h2>
             {room.description && <p>{room.description}</p>}
@@ -54,7 +58,10 @@ export default function PublicRoomPages({ query }: { query: URLSearchParams }) {
       </div> : <section className="public-room-panel" aria-busy={loading}>
         <h1 ref={titleRef} tabIndex={-1}>Room details</h1>
         {loading && <p role="status">Loading room details…</p>}
-        {error && <RoomLoadError message={error} retry={retry} />}
+        {unavailable ? <div className="ux-status public-room-error" data-tone="warning">
+          <p role="status">{error}</p>
+          <a className="admin-secondary" href={publicRoomHref(property, type)}>Browse rooms</a>
+        </div> : error && <RoomLoadError message={error} retry={retry} />}
       </section>}
     </main> : <RoomBrowse initialProperty={property} initialType={type} titleRef={titleRef} />}
   </div>

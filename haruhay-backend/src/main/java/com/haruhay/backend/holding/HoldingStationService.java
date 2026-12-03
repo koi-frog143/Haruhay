@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class HoldingStationService {
+    public record Changed(UUID owner, Long itemId) {}
     public record Item(
         long id, String code, String residentId, String propertyId, String residentName, String room,
         String category, String description, String sender, String depositor, String tracking,
@@ -47,11 +49,13 @@ public class HoldingStationService {
 
     private final JdbcTemplate db;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
-    public HoldingStationService(JdbcTemplate db, Clock clock) {
+    public HoldingStationService(JdbcTemplate db, Clock clock, ApplicationEventPublisher events) {
         this.db = db;
         this.clock = clock;
+        this.events = events;
     }
 
     public List<Item> ownerItems(String email) {
@@ -137,7 +141,11 @@ public class HoldingStationService {
     public Item release(String email, long id, HoldingStationController.ReleaseItem request) {
         UUID ownerId = ownerId(email);
         Map<String, Object> item = ownedItem(ownerId, id, true);
-        if (!"READY".equals(item.get("status"))) throw new FlowException(409, "ITEM_NOT_READY", "This item is no longer ready for pickup.");
+        if ("DELETED".equals(item.get("status"))) throw notFound();
+        if (!"READY".equals(item.get("status"))) throw new FlowException(409, "ITEM_NOT_READY", "This package has already been collected. Open Collection history to see the release.");
+        if (request.pickupCode() != null && !request.pickupCode().isEmpty() && !request.pickupCode().equals(item.get("pickup_pin"))) {
+            throw new FlowException(400, "INVALID_PICKUP_CODE", "The pickup code does not match this package.");
+        }
         if (!request.verifiedId()) throw new FlowException(400, "ID_NOT_VERIFIED", "Confirm that the presented ID was checked before release.");
         if (!request.signed()) throw new FlowException(400, "RECEIPT_REQUIRED", "The claimant must confirm receipt.");
         if ("Authorized representative".equals(request.relationship()) && !request.authorized()) {
@@ -203,6 +211,7 @@ public class HoldingStationService {
             VALUES(?,?,?,?,?,?,?,?,?,?)
             """, inquiryId, ownerId, ownerId, request.visitorName().trim(), request.idType().trim(),
             request.idLastFour().toUpperCase(Locale.ROOT), lookingFor, request.purpose().trim(), result, now);
+        events.publishEvent(new Changed(ownerId, null));
         return new InquiryResult(matches, inquiry(inquiryId, now, request.visitorName().trim(),
             request.idType().trim(), request.idLastFour(), lookingFor, request.purpose().trim(), result));
     }
@@ -247,7 +256,7 @@ public class HoldingStationService {
     private Map<String, Object> ownedItem(UUID ownerId, long id, boolean lock) {
         String sql = """
             SELECT i.id,i.owner_id,i.property_id,i.application_id,i.tenancy_id,i.category,
-                   i.description,i.slot,i.status
+                   i.description,i.slot,i.status,i.pickup_pin
             FROM holding_items i WHERE i.id=? AND i.owner_id=?
             """ + (lock ? " FOR UPDATE" : "");
         return db.query(sql, (rs, row) -> Map.<String, Object>of(
@@ -256,7 +265,7 @@ public class HoldingStationService {
             "application_id", rs.getObject("application_id", UUID.class),
             "tenancy_id", rs.getObject("tenancy_id", UUID.class),
             "category", rs.getString("category"), "description", rs.getString("description"),
-            "slot", rs.getString("slot"), "status", rs.getString("status")
+            "slot", rs.getString("slot"), "status", rs.getString("status"), "pickup_pin", rs.getString("pickup_pin")
         ), id, ownerId).stream().findFirst().orElseThrow(this::notFound);
     }
 
@@ -297,6 +306,7 @@ public class HoldingStationService {
     private void transaction(long itemId, UUID actorId, String event, OffsetDateTime at, String details) {
         db.update("INSERT INTO holding_item_transactions(item_id,actor_id,event_type,occurred_at,details) VALUES(?,?,?,?,?)",
             itemId, actorId, event, at, details);
+        events.publishEvent(new Changed(actorId, itemId));
     }
 
     private List<String> history(long id) {
