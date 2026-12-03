@@ -66,7 +66,10 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
   }, [refreshInbox])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 980px)')
-    const update = () => setNarrow(media.matches)
+    const update = () => {
+      setNarrow(media.matches)
+      if (!media.matches) setNavigationOpen(false)
+    }
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
   }, [])

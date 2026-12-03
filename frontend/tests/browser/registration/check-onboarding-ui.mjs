@@ -37,7 +37,10 @@ async function login(address, secret) {
 async function logout() { assert.equal((await api('/auth/logout', {})).status, 204); await navigate('/login'); await text('Sign in to Haruhay') }
 async function signup(address) {
   const browse = address === email
-  await navigate(browse ? '/register?browse=1' : '/register')
+  if (browse) {
+    await navigate('/login')
+    await b.click('.signup-entry a')
+  } else await navigate('/register')
   await text(browse ? 'Rooms you can apply for' : 'Create your account')
   if (browse) {
     await until('Boolean(document.querySelector(".public-room-listing-actions a"))', 'room available')
@@ -48,6 +51,39 @@ async function signup(address) {
     await b.click('.public-room-cost .admin-primary')
     await text('Apply for Shared room')
     await until('document.activeElement.id === "live-auth-title"', 'focus on application heading')
+    await text('Your selected room')
+    await text('Fixed monthly cost')
+    await text('Estimated move-in total')
+    await b.click('.application-room-actions a')
+    await text('Rooms you can apply for')
+    await evaluate('history.back()'); await text('Apply for Shared room')
+    await evaluate('history.forward()'); await text('Rooms you can apply for')
+    await evaluate('history.back()'); await text('Apply for Shared room')
+    for (const width of [1440, 1920, 768, 390]) {
+      await viewport(width)
+      const geometry = await evaluate(`(() => {
+        const form = document.querySelector('.application-details-card').getBoundingClientRect()
+        const summary = document.querySelector('.application-room-summary').getBoundingClientRect()
+        return {
+          beside: Math.abs(form.top - summary.top) < 1 && form.right < summary.left,
+          above: summary.bottom < form.top,
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        }
+      })()`)
+      assert.equal(geometry.overflow, false)
+      assert.equal(width === 390 ? geometry.above : geometry.beside, true)
+      await screenshot('after-' + width + '-application')
+      const alignment = await evaluate('[...document.querySelectorAll(".public-header, .public-header .workspace-brand img")].map(node => { const {x,y,width,height}=node.getBoundingClientRect(); return [x,y,width,height] })')
+      const location = await evaluate('location.hash')
+      await navigate('/')
+      assert.deepEqual(await evaluate('[...document.querySelectorAll(".public-header, .public-header .workspace-brand img")].map(node => { const {x,y,width,height}=node.getBoundingClientRect(); return [x,y,width,height] })'), alignment)
+      await navigate(location.slice(1)); await text('Apply for Shared room')
+    }
+    await viewport(1440)
+    await b.click('.application-room-actions button')
+    await text('Room terms')
+    await escape()
+    await until('document.activeElement.textContent === "View terms"', 'focus returned to View terms')
   } else {
     await until('document.querySelector("select[name=propertyId]")?.options.length>1', 'property available')
     const propertyId = await evaluate('document.querySelector("select[name=propertyId]").options[1].value')
@@ -57,7 +93,24 @@ async function signup(address) {
   }
   await fill('input[name=fullName]', 'Browser Resident'); await fill('input[name=contact]', '09171234567')
   await fill('input[name=email]', address); await fill('input[name=password]', residentPassword)
-  await b.click('input[name=acceptedTerms]'); await submit('form[aria-label="Create your account"]'); await text('Your application is on its way')
+  await b.click('input[name=acceptedTerms]')
+  if (browse) {
+    await evaluate(`(() => {
+      const request = window.fetch.bind(window)
+      window.fetch = (url, ...options) => {
+        if (url === '/api/public/accounts/signup') {
+          window.fetch = request
+          return Promise.resolve(new Response('{"message":"private-diagnostic"}', { status: 503 }))
+        }
+        return request(url, ...options)
+      }
+    })()`)
+    await submit('form[aria-label="Create your account"]')
+    await text('Check your connection and try again.')
+    assert.equal(await evaluate('document.querySelector("input[name=email]").value'), address)
+    assert.equal(await evaluate('document.body.innerText.includes("private-diagnostic")'), false)
+  }
+  await submit('form[aria-label="Create your account"]'); await text('Your application is on its way')
 }
 async function verifyAccount(address) {
   await login(address, residentPassword)
@@ -73,11 +126,65 @@ let propertyId, roomId, applicantId, appId
 try {
   await viewport(1440); await navigate('/login'); await api('/auth/logout', {}); await b.reload()
   await check('Canonical login uses Figma branding and real sign-in', async () => {
-    await text('Sign in to Haruhay'); assert.equal(await evaluate('Boolean(document.querySelector(".editorial-account-header .workspace-brand"))'), true)
+    await text('Sign in to Haruhay'); assert.equal(await evaluate('Boolean(document.querySelector(".public-header .workspace-brand"))'), true)
+    await until('[...document.images].every(i => i.complete && i.naturalWidth > 0)', 'local sign-in branding images')
     const assets = await evaluate('[...document.images].map(i=>({src:i.getAttribute("src"),loaded:i.complete&&i.naturalWidth>0,w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height}))')
     assert.ok(assets.every(a => a.loaded)); assert.equal(assets.find(a => a.src.includes('FallbackMark')).w, 32)
     assert.equal(assets.find(a => a.src.includes('FallbackWordmark')).w, 96)
     await screenshot('1440-login')
+  })
+  await check('Public header and sign-in link to room-first signup without shifting the logo', async () => {
+    const headerGeometry = () => evaluate(`[...document.querySelectorAll('.public-header, .public-header .workspace-brand img')].map(node => {
+      const {x,y,width,height} = node.getBoundingClientRect()
+      return [x,y,width,height]
+    })`)
+    for (const width of [1440, 1920, 768, 390]) {
+      await viewport(width)
+      await navigate('/')
+      const alignment = await headerGeometry()
+      assert.equal(await evaluate('[...document.querySelectorAll(".public-header a")].find(a=>a.textContent==="Sign up").hash'), '#/register?browse=1')
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+      await screenshot(width + '-signup-header')
+      await navigate('/login')
+      await text('New to Haruhay?')
+      assert.equal(await evaluate('[...document.querySelectorAll("a")].filter(link => link.textContent.trim() === "Sign up").length'), 1)
+      assert.deepEqual(await headerGeometry(), alignment)
+      assert.deepEqual(await evaluate('[...document.querySelectorAll("input")].map(node => node.autocomplete)'), ['username', 'current-password'])
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+      await screenshot(width + '-signup-entry')
+      await navigate('/register?browse=1')
+      await text('Rooms you can apply for')
+      assert.deepEqual(await headerGeometry(), alignment)
+      await navigate('/forgot-password')
+      await text('Forgot your password?')
+      assert.deepEqual(await headerGeometry(), alignment)
+    }
+    await viewport(1440)
+    await navigate('/login')
+    await b.click('form a[href="#/forgot-password"]')
+    await text('Forgot your password?')
+    assert.equal(await evaluate('document.activeElement.id'), 'password-recovery-title')
+    await evaluate('history.back()')
+    await text('Sign in to Haruhay')
+    assert.equal(await evaluate('document.activeElement.id'), 'live-auth-title')
+    await fill('input[name=email]', 'unknown@example.test')
+    await fill('input[name=password]', 'incorrect-password')
+    await b.click('.password-toggle')
+    assert.equal(await evaluate('document.querySelector("input[name=password]").type'), 'text')
+    await b.click('.password-toggle')
+    assert.equal(await evaluate('document.querySelector("input[name=password]").type'), 'password')
+    await evaluate('document.querySelector("input[name=email]").focus()')
+    await tab()
+    assert.equal(await evaluate('document.activeElement.name'), 'password')
+    await tab()
+    assert.equal(await evaluate('document.activeElement.textContent'), 'Show')
+    await tab()
+    assert.equal(await evaluate('document.activeElement.textContent'), 'Sign in')
+    await tab()
+    assert.equal(await evaluate('document.activeElement.textContent'), 'Forgot password?')
+    await submit('form[aria-label="Sign in to your account"]')
+    await text('Email or password is incorrect.')
+    assert.equal(await evaluate('document.querySelector("input[name=email]").value'), 'unknown@example.test')
   })
   await check('Signup starts empty and never offers fake properties', async () => {
     await navigate('/register'); await text('Create your account'); await text('No properties are accepting applications yet.')

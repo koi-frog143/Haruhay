@@ -1,5 +1,6 @@
 package com.haruhay.backend.visitor;
 
+import com.haruhay.backend.holding.HoldingStationService;
 import com.haruhay.backend.registration.FlowException;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
@@ -77,6 +78,32 @@ public class VisitorUpdates {
         if(!guests.remove(id,guest))return;
         try { guest.result().setResult(response(visits.guestPass(guest.link()))); }
         catch(FlowException unavailable) { guest.result().setErrorResult(unavailable); }
+    }
+
+    @TransactionalEventListener
+    public void holdingChanged(HoldingStationService.Changed change) {
+        streams.forEach((id,stream)->{
+            try {
+                stream.session().getCreationTime();
+                if (db.queryForObject("""
+                    SELECT COUNT(*) FROM accounts a WHERE a.email=? AND a.credential_version=? AND (
+                        (a.role='OWNER' AND a.id=?)
+                        OR (a.role='APPLICANT' AND EXISTS (
+                            SELECT 1 FROM holding_items i JOIN tenancies t ON t.id=i.tenancy_id
+                            WHERE i.id=? AND t.account_id=a.id AND (
+                                t.status='ACTIVE' OR (t.end_kind='TRANSFER' AND EXISTS (
+                                    SELECT 1 FROM tenancies next WHERE next.application_id=t.application_id AND next.status='ACTIVE'
+                                ))
+                            )
+                        ))
+                    )
+                    """,Integer.class,stream.email(),stream.credentials(),change.owner(),change.itemId())>0)
+                    stream.emitter().send(SseEmitter.event().name("holding").data("changed"));
+            } catch(IOException | IllegalStateException closed) {
+                streams.remove(id);
+                stream.emitter().complete();
+            }
+        });
     }
 
     @TransactionalEventListener

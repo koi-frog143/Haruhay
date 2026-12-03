@@ -1,0 +1,40 @@
+html:has(#root > :is(.landing-page, .public-rooms, .live-auth)) {
+  scrollbar-gutter: stable;
+}
+
+.public-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.public-header-inner {
+  width: min(100%, 1440px);
+  height: 79px;
+  padding-inline: 48px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.public-header .workspace-brand { flex-shrink: 0; }
+.public-header nav { display: flex; align-items: center; gap: 8px; }
+.public-header nav a { white-space: nowrap; }
+
+@media (max-width: 980px) {
+  .public-header-inner { padding-inline: 28px; }
+}
+
+@media (max-width: 767px) {
+  .public-header-inner { height: 71px; padding-inline: 20px; }
+  .public-header .public-header-home-browse { display: none; }
+}
+
+@media (max-width: 480px) {
+  .public-header nav :is(.admin-primary, .admin-secondary, .ux-quiet) { padding-inline: 10px; }
+}
+
+@media (max-width: 360px) {
+  .public-header-inner { padding-inline: 12px; gap: 8px; }
+}

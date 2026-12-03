@@ -3,6 +3,7 @@ import { api } from '../auth/registrationApi'
 import { useCallback, useEffect, useState } from 'react'
 
 import { getResidents } from '../owner/residentsData'
+import { useVisitorUpdates } from '../visitors/useVisitorUpdates'
 
 export type ResidentId = string
 export function getHoldingResidents(): Record<string, { name: string; room: string; propertyId?: string }> {
@@ -48,6 +49,7 @@ const EMPTY: HoldingState = { items: [], inquiries: [] }
 let liveState = EMPTY
 let liveScope = ''
 let generation = 0
+let request = 0
 function holdingScope() {
   const account = getWorkspaceSession()?.account
   return account ? `${account.role}:${account.id}` : 'signed-out'
@@ -72,16 +74,17 @@ export async function fetchHoldingState(): Promise<HoldingState> {
   if (!session) throw new Error('Sign in to load Holding Station records.')
   const scope = syncScope()
   const requestGeneration = generation
+  const version = ++request
   const owner = session.account.role === 'OWNER'
   let result: [HoldingItem[], HoldingInquiry[]]
   try { result = await Promise.all([
     api<HoldingItem[]>(owner ? '/owner/holding-items' : '/resident/holding-items'),
     owner ? api<HoldingInquiry[]>('/owner/holding-inquiries') : Promise.resolve([]),
   ]) } catch (error) {
-    if (syncScope() !== scope || generation !== requestGeneration) return getHoldingState()
+    if (syncScope() !== scope || generation !== requestGeneration || version !== request) return getHoldingState()
     throw error
   }
-  if (syncScope() !== scope || generation !== requestGeneration) return getHoldingState()
+  if (syncScope() !== scope || generation !== requestGeneration || version !== request) return getHoldingState()
   const [items, inquiries] = result
   const rows = items.map(item => ({
     ...item,
@@ -108,7 +111,8 @@ export function useHoldingState() {
       }
       return current
     } catch (error) {
-      if (syncScope() === scope && generation === requestGeneration) setLoadError(error instanceof Error ? error.message : 'Could not load Holding Station records.')
+      if (syncScope() === scope && generation === requestGeneration)
+        setLoadError('Holding Station could not refresh. Check your connection and try again.')
       throw error
     }
   }, [])
@@ -129,6 +133,7 @@ export function useHoldingState() {
     }
   }, [refresh])
   const scope = holdingScope()
+  useVisitorUpdates(scope !== 'signed-out', () => { void refresh().catch(() => {}) }, 20_000, 'holding')
   return { state: state.scope === scope && state.generation === generation ? state.value : getHoldingState(), loadError, refresh }
 }
 

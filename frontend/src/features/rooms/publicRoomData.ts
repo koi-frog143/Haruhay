@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../auth/registrationApi'
 
-type PublicResult<T> = { path: string; data: T | null; error: string }
+type PublicResult<T> = { path: string; data: T | null; error: string; unavailable: boolean }
 
 export function usePublicRoomData<T>(path: string) {
   const [result, setResult] = useState<PublicResult<T> | null>(null)
@@ -10,9 +10,10 @@ export function usePublicRoomData<T>(path: string) {
     if (!path) return
     let active = true
     api<T>(path).then(data => {
-      if (active) setResult({ path, data, error: '' })
+      if (active) setResult({ path, data, error: '', unavailable: false })
     }).catch(error => {
-      if (active) setResult({ path, data: null, error: error instanceof ApiError && error.status === 404
+      const unavailable = error instanceof ApiError && error.status === 404
+      if (active) setResult({ path, data: null, unavailable, error: unavailable
         ? 'This listing is no longer available.' : 'We could not load this information. Please try again.' })
     })
     return () => { active = false }
@@ -21,6 +22,7 @@ export function usePublicRoomData<T>(path: string) {
   return {
     data: current?.data ?? null,
     error: current?.error ?? '',
+    unavailable: current?.unavailable ?? false,
     loading: Boolean(path) && !current,
     retry: () => { setResult(null); setAttempt(value => value + 1) },
   }

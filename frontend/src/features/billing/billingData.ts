@@ -33,15 +33,17 @@ export function getBillingSummary(residentId?: string) {
   const due=bill?.due_date||''
   const today=manilaInputDate().slice(0,10)
   const days=bill?Math.round((Date.parse(due+'T00:00:00+08:00')-Date.parse(today+'T00:00:00+08:00'))/86400000):0
+  const inGrace = days < 0 && !!bill?.billing_grace_through && bill.billing_grace_through >= today
+  const dueState = days < 0 ? (inGrace ? 'grace' : 'overdue') : days === 0 ? 'today' : 'due'
   let timing='Awaiting a posted bill'
   if (bill) {
     if (balance===0) timing='All posted bills paid'
     else if (days===0) timing='Due today'
     else if (days>0) timing=`${days} days remaining`
-    else if (bill.billing_grace_through && bill.billing_grace_through>=today) timing=`Grace period through ${paymentDateLabel(bill.billing_grace_through)}`
+    else if (inGrace && bill.billing_grace_through) timing=`Grace period through ${paymentDateLabel(bill.billing_grace_through)}`
     else timing=`${-days} days overdue`
   }
-  return {period:periodLabel(period),periodKey:period,due,dueLabel:bill?new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'long',day:'numeric'}).format(new Date(due+'T00:00:00+08:00')):'No bill posted',rent:bill?Number(bill.rent):rent,utilities:bill?Number(bill.fixed_charges):fixed,outstanding,total,paid,credit:0,balance,timing,posted:Boolean(bill),agreedMonthly:rent+fixed,hasAgreement:Boolean(terms),variableCharges:(terms?.charges||[]).some(c=>['USAGE_BASED','TO_CONFIRM'].includes(c.basis))}
+  return {period:periodLabel(period),periodKey:period,due,dueLabel:bill?new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'long',day:'numeric'}).format(new Date(due+'T00:00:00+08:00')):'No bill posted',rent:bill?Number(bill.rent):rent,utilities:bill?Number(bill.fixed_charges):fixed,outstanding,total,paid,credit:0,balance,timing,posted:Boolean(bill),agreedMonthly:rent+fixed,hasAgreement:Boolean(terms),variableCharges:(terms?.charges||[]).some(c=>['USAGE_BASED','TO_CONFIRM'].includes(c.basis)),featuredBill:bill,dueState,hasConfirmedRent:terms?.applicant_monthly_rent!=null}
 }
 export function getResidentPayments() {
   if (getWorkspaceSession()?.account.role !== 'APPLICANT') return []

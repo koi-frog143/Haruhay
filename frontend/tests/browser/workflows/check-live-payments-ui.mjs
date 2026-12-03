@@ -112,7 +112,14 @@ try {
   await b.check('Owner reviews with the keyboard, confirms verification, and credits a partial payment',async()=>{
     await login(owner,password)
     await b.navigate('/admin/dashboard')
-    await b.click('a[href="#/admin/payments/approvals?payment=' + initial.id + '"]')
+    const reviewLink = 'section[aria-labelledby="owner-review-heading"] a[href="#/admin/payments/approvals?payment=' + initial.id + '"]'
+    await wait(`Boolean(document.querySelector(${JSON.stringify(reviewLink)}))`)
+    for (const width of [1920, 1440, 768, 390, 320]) {
+      await b.viewport(width)
+      assert.equal(await b.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth'), false)
+      await b.screenshot(width + '-owner-dashboard')
+    }
+    await b.click(reviewLink)
     await text(firstRef)
     await text('Open private proof')
     await text('Balance after approval')
@@ -180,7 +187,7 @@ try {
     await login(owner,password);await showReview(correctedRef)
     await b.click('dialog input[type=checkbox]')
     await button('Approve payment','dialog');await text('Payment verified')
-    await signInResident();await b.navigate('/resident/payments');await text('ALL POSTED BILLS PAID')
+    await signInResident();await b.navigate('/resident/payments');await text('All posted bills paid')
     assert.equal((await residentBill()).bill_status,'PAID')
     await b.navigate('/resident/payments/history');await button('Export CSV')
     await button('Download selected CSV','dialog')

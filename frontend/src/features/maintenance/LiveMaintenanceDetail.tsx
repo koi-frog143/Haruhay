@@ -22,6 +22,7 @@ type Action = keyof typeof actionLabels
 const photoPath = (ticket: string, photo: string) => '/api/maintenance/tickets/' + ticket + '/photos/' + photo
 
 export default function LiveMaintenanceDetail({ id, role, setNotice }: { id: string; role: MaintenanceRole; setNotice: (message: string) => void }) {
+  useEffect(() => { window.scrollTo(0, 0) }, [id])
   const [ticket, setTicket] = useState<TicketDetail>()
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import ResidentDialog from '../../shared/ResidentDialog'
-import WorkspaceBrand from '../../shared/WorkspaceBrand'
+import { PublicHeader } from '../auth/PublicHeader'
 import './LandingPage.css'
 
 export default function LandingPage() {
@@ -21,13 +21,7 @@ export default function LandingPage() {
 
   return <div className="landing-page">
     <a className="ux-skip" href="#haruhay-way">Skip to room search</a>
-    <header className="landing-header">
-      <WorkspaceBrand />
-      <nav className="landing-account" aria-label="Main navigation">
-        <a className="landing-find admin-secondary" href="#/register?browse=1">Find a room</a>
-        <a className="landing-button landing-button-secondary" href="#/login">Sign in</a>
-      </nav>
-    </header>
+    <PublicHeader page="home" />
     <main className="landing-main">
       <section id="haruhay-way" className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-intro">

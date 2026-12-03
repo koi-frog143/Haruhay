@@ -39,8 +39,14 @@ public class HoldingStationController {
         @NotBlank @Pattern(regexp="[A-Za-z0-9]{4}") String idLastFour,
         boolean verifiedId,
         boolean authorized,
-        boolean signed
-    ) {}
+        boolean signed,
+        @Size(max=6) String pickupCode
+    ) {
+        @Override
+        public String toString() {
+            return "ReleaseItem[details redacted]";
+        }
+    }
     public record SearchInquiry(
         @NotBlank @Size(max=100) String visitorName,
         @NotBlank @Size(max=60) String idType,

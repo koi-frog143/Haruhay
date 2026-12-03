@@ -47,11 +47,11 @@ export default function CommunityBoard({ announcementId }: { announcementId?: st
       {loading && <p className="resident-pending-requests" role="status">Loading announcements…</p>}
       {error && <div className="resident-pending-requests" role="alert"><p>{error}</p><button className="admin-secondary" onClick={refresh}>Try again</button></div>}
       {!loading && !error && (featured ? <section className="community-featured live-featured" aria-labelledby="community-featured-title">
-        <span className="community-notice-badge">COMMUNITY NOTICE</span>
+        <span className="community-notice-badge">{featured.category}</span>
         <h2 id="community-featured-title">{featured.title}</h2>
         <p>{featured.description}</p>
         <small>{featured.date} · {featured.property ?? 'Management'}</small>
-        <img src={asset('community-heart-featured.svg')} width="62" height="62" alt="" />
+        <span className="community-featured-icon"><img src={asset(featured.icon)} width="26" height="26" alt="" /></span>
         <a className="admin-secondary" href={announcementLink(featured.id)}>Read announcement</a>
       </section> : <p className="resident-pending-requests">No published announcements yet.</p>)}
 
@@ -87,7 +87,7 @@ export default function CommunityBoard({ announcementId }: { announcementId?: st
           <small>{item.date} · {item.property ?? item.category}</small>
           <p>{item.description}</p>
         </li>)}</ul>
-        {!matching.length && <p>No announcements match your search.</p>}
+        {!matching.length && <><p>No announcements match your search.</p><button className="admin-secondary" type="button" onClick={() => { setQuery(''); setCategory('') }}>Clear filters</button></>}
       </div>
     </ResidentDialog>}
     {announcementId !== undefined && <LiveAnnouncementDetail id={announcementId} />}

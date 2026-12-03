@@ -12,6 +12,9 @@ try {
       if(['/api/owner/bills','/api/resident/bills','/api/owner/admissions','/api/owner/properties','/api/owner/rooms'].includes(url))return json([]);
       if(url==='/api/public/rooms?propertyId=test-property')return json([{id:'test-room',property_id:'test-property',property_name:'Test property',label:'Test room',capacity:1,room_type:'PRIVATE',terms_version:1,description:'',published:true,accepting_applications:true,pricing_basis:'PER_PERSON',monthly_rent:2500,applicant_monthly_quote:null,security_deposit:0,advance_months:1,inclusions:'',house_rules:'',charges:[],available:1}]);
       if(url==='/api/public/properties')return json([{id:'test-property',name:'Test property'}]);
+      if(url==='/api/public/rooms/removed-room')return json({code:'ROOM_UNAVAILABLE'},404);
+      if(url==='/api/public/email/verify')return json({code:'EXPIRED_VERIFICATION'},410);
+      if(url==='/api/public/visitor-pass')return json({message:'This guest link is unavailable.'},410);
       if(url==='/api/auth/csrf')return json({headerName:'X-CSRF-TOKEN',token:'test-csrf'});
       if(url==='/api/auth/logout'){window.didSignOut=true;return new Response(null,{status:204})}
       if(url==='/api/public/accounts/signup'){window.signupBody=JSON.parse(init.body);return json({delivery:'LOCAL_FILE'})}
@@ -43,6 +46,22 @@ try {
     assert.equal(body.fullName,'New Resident')
     assert.ok(body.password)
     await b.contains('Your application is on its way')
+  })
+  await b.check('Unavailable rooms and expired email links offer a useful next step', async () => {
+    await b.navigate('/register?browse=1&property=test-property&room=removed-room')
+    await b.contains('Browse rooms')
+    assert.ok(await b.evaluate('Array.from(document.querySelectorAll("main a")).some(link => link.textContent.trim() === "Browse rooms" && !link.hash.includes("room="))'))
+    assert.equal(await b.evaluate('document.body.innerText.includes("Try again")'), false)
+    await b.navigate('/account/verify?token=expired-fixture')
+    await b.click('.onboarding-auth-status button')
+    await b.contains('This verification link expired.')
+    assert.equal(await b.evaluate('document.activeElement.getAttribute("href")'), '#/account/status')
+    assert.equal(await b.evaluate('!!document.querySelector(".onboarding-auth-status button")'), false)
+  })
+  await b.check('An unavailable guest link advises the guest to contact their host', async () => {
+    await b.navigate('/visitor-pass/removed-fixture')
+    await b.contains('request their latest link')
+    assert.equal(await b.evaluate('document.body.innerText.includes("Try again")'), false)
   })
   await b.finish({ delivery:'Mocked API only; no real email or database mutation' })
 } finally { await b.close() }

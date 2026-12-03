@@ -63,6 +63,8 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
   const canReview=!staff||account.role==='OWNER'||properties.find(p=>p.id===property)?.can_review===true
   const scoped=records.filter(r=>(!residentId||r.host_application_id===residentId)&&(!requestId||r.id===requestId))
   const visible=scoped.filter(r=>(!filter||r.display_status===filter)&&`${r.full_name} ${r.contact} ${r.host_name} ${r.room_label} ${r.purpose}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const propertyName = properties.find(record => record.id === property)?.name
+  const hasNoAssignment = guard && !loading && !error && !property
   function open(r:VisitorRecord,type:typeof dialog){setSelected(r);setDialog(type);setDeclining(false);setError('');setScanToken('');setShareToken('');setPassAction(null)}
   function focusQueue(state:VisitState){
     setQuery('');setFilter(state)
@@ -71,6 +73,10 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
   function findGuest(){
     close();setFilter('')
     requestAnimationFrame(()=>searchInput.current?.focus())
+  }
+  function clearFilters(){
+    setQuery('');setFilter('')
+    searchInput.current?.focus()
   }
   const footer='Saved to property records. All times are Philippine time. Visitor identity must be checked by authorized staff.'
   async function issue(record:VisitorRecord,replace=false){
@@ -103,44 +109,47 @@ export default function LiveLogbook({staff=false,register=false,residentId='',re
       {staff&&r.visit_id&&<><button className="admin-secondary" onClick={()=>void run(async()=>{setHistory(await api<History[]>('/logbook/properties/'+property+'/visits/'+r.visit_id+'/history'));open(r,'history')})}>History</button><button className="admin-secondary" disabled={!canReview} onClick={()=>open(r,'amend')}>Record correction</button></>}
     </div>
   }
-  return <Frame staff={staff} guard={guard} notice={notice} setNotice={setNotice}><div className={'visitor-live'+(!staff?' resident-content':'')}>
+  return <Frame staff={staff} guard={guard} notice={notice} setNotice={setNotice}><div className={`visitor-live${guard ? ' visitor-front-desk' : !staff ? ' resident-content' : ''}`}>
     <header className="visitor-heading resident-page-heading">
-      <div>{staff && <p className="visitor-workspace-label">{properties.find(record => record.id === property)?.name || 'Property'} · {guard ? 'Front desk' : 'Owner workspace'}</p>}<h1>{staff?'Visitor logbook':'Your logbook'}</h1><p>{staff?'Verify passes, find guests, and see who’s inside.':'Invite a guest and share their private visitor link.'}</p></div>
+      <div>{staff && <p className="visitor-workspace-label">{[propertyName, guard ? 'Front desk' : 'Owner workspace'].filter(Boolean).join(' · ')}</p>}<h1>{staff?'Visitor logbook':'Your logbook'}</h1><p>{staff?'Verify passes, find guests, and see who’s inside.':'Invite a guest and share their private visitor link.'}</p></div>
       {!staff&&<div className="visitor-actions">
         <a className="admin-secondary" href="#/resident/logbook/access-history">Access history</a>
         <button className="admin-primary" onClick={()=>setDialog('request')}>Invite a guest</button>
       </div>}
     </header>
-    {staff&&<>
-      <div className="visitor-actions visitor-desk-actions">
+    {staff && <div className={guard ? 'visitor-desk-controls admin-panel' : 'visitor-owner-controls'}>
+      <div className="visitor-actions visitor-desk-actions" role={guard ? 'group' : undefined} aria-label={guard ? 'Visitor actions' : undefined}>
         <button className="admin-primary" disabled={!property||busy} onClick={()=>setDialog('scan')}>Scan pass</button>
         <button className="admin-secondary" disabled={!property||busy} onClick={findGuest}>Find guest</button>
         <button className="ux-quiet" disabled={!property||busy} onClick={()=>focusQueue('CHECKED_IN')}>Who’s inside?</button>
       </div>
-      <div className="visitor-actions visitor-desk-tools">
-        {canReview&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('walkin')}>Register walk-in</button>}
-        <button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('resident-movement')}>Record resident entry or exit</button>
-      </div>
       <div className="visitor-property-bar">
-        <label>Property <select aria-label="Logbook property" disabled={busy} value={property} onChange={e=>{scope.current++;clearVisitorRecords();setRecords([]);setHosts([]);close();setQuery('');setFilter('');setProperty(e.target.value)}}>{properties.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label>Property <select aria-label="Logbook property" disabled={busy || !properties.length} value={property} onChange={e=>{scope.current++;clearVisitorRecords();setRecords([]);setHosts([]);close();setQuery('');setFilter('');setProperty(e.target.value)}}>{properties.length ? properties.map(p=><option key={p.id} value={p.id}>{p.name}</option>) : <option value="">{loading ? 'Loading properties…' : 'No property available'}</option>}</select></label>
         <button className="admin-secondary" disabled={!property||busy} onClick={()=>void run(async()=>{setHistory(await api<History[]>('/logbook/properties/'+property+'/activity'));setDialog('activity')})}>Property activity</button>
         {!guard&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('guards')}>Manage guards</button>}
         {!guard&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setShowPolicy(true)}>Visitor approval settings</button>}
         {!guard&&property&&<a className="admin-secondary" href={`#/admin/logbook/resident-access?property=${property}`}>Resident access history</a>}
       </div>
-    </>}
-    <div className="visitor-metrics" aria-label="Visit queues">{(Object.entries(queueIcons) as [VisitState,string][]).map(([state,icon])=><button type="button" className="visitor-queue" key={state} aria-pressed={filter===state} onClick={()=>filter===state?setFilter(''):focusQueue(state)}><img src={'./assets/dashboard/'+icon} alt=""/><strong>{scoped.filter(r=>r.display_status===state).length}</strong><span>{state==='PENDING'&&staff&&canReview?'Needs review':visitLabels[state]}</span></button>)}</div>
+      <div className="visitor-actions visitor-desk-tools">
+        {canReview&&<button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('walkin')}>Register walk-in</button>}
+        <button className="admin-secondary" disabled={!property||busy} onClick={()=>setDialog('resident-movement')}>Record resident entry or exit</button>
+      </div>
+    </div>}
+    <div className="visitor-metrics" aria-label="Visit queues">{(Object.entries(queueIcons) as [VisitState,string][]).map(([state,icon])=><button type="button" className="visitor-queue" key={state} disabled={guard && !property} aria-pressed={filter===state} onClick={()=>filter===state?setFilter(''):focusQueue(state)}><img src={'./assets/dashboard/'+icon} alt=""/><strong>{guard && (loading || !property || (error && !scoped.length)) ? '—' : scoped.filter(r=>r.display_status===state).length}</strong><span>{state==='PENDING'&&staff&&canReview?'Needs review':visitLabels[state]}</span></button>)}</div>
     {error&&!dialog&&<div className="ux-status" data-tone="error" role="alert">{error} <button type="button" className="admin-secondary" onClick={()=>{if(property||!staff)void refresh();else{setError('');setLoading(true);setPropertyRetry(n=>n+1)}}}>Retry loading visits</button></div>}
     {residentId&&<p className="visitor-callout">Showing this resident’s hosted visits. <a href="#/admin/logbook">View all visitors</a></p>}
     <div className="visitor-toolbar">
       <label>Search visitors or hosts<input ref={searchInput} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name, contact, host, room or purpose"/></label>
       <label>Visit status<select value={filter} onChange={e=>setFilter(e.target.value as VisitState|'')}><option value="">All records</option>{Object.entries(visitLabels).map(([state,label])=><option key={state} value={state}>{label}</option>)}</select></label>
-      <div className="visitor-actions"><button className="admin-secondary" disabled={!visible.length||loading} onClick={csv}>Export CSV</button><button className="admin-secondary" disabled={loading} onClick={()=>void refresh()}>Refresh</button></div>
+      <div className="visitor-actions"><button className="admin-secondary" disabled={!visible.length||loading} onClick={csv}>Export CSV</button><button className="admin-secondary" disabled={loading || (staff && !property)} onClick={()=>void refresh()}>Refresh</button></div>
     </div>
     <section className="visitor-results" aria-labelledby="visitor-results-heading" aria-busy={loading}>
       {requestId && <a href={guard?'#/guard/logbook':staff?'#/admin/logbook':'#/resident/logbook'}>Show all visits</a>}
-      <h2 id="visitor-results-heading" tabIndex={-1} ref={resultsHeading}>{staff&&canReview&&filter==='PENDING'?'Needs review':filter==='CHECKED_IN'?'Who’s inside?':'Visits'}</h2>
-      {loading?<p role="status">Loading saved logbook…</p>:!visible.length?<div className="visitor-card"><h3>{scoped.length?'No matching visits':'No visits yet'}</h3><p className="visitor-muted">{scoped.length?'Try another search or filter.':staff?'Invitations and walk-ins will appear here.':'Invite a guest to start a visit.'}</p></div>
+      <h2 id="visitor-results-heading" tabIndex={-1} ref={resultsHeading}>{staff&&canReview&&filter==='PENDING'?'Needs review':filter==='CHECKED_IN'?'Who’s inside?':guard?'Visit records':'Visits'}</h2>
+      {loading?<p role="status">Loading saved logbook…</p>:!visible.length?<div className="visitor-card">
+        <h3>{error && !dialog ? 'Visit records unavailable' : hasNoAssignment ? 'No property assigned' : scoped.length ? 'No matching visits' : 'No visits yet'}</h3>
+        <p className="visitor-muted">{error && !dialog ? 'Use Retry loading visits to try again.' : hasNoAssignment ? 'Ask the property owner to assign you to a front desk.' : scoped.length ? 'Try another search or filter.' : staff ? 'Invitations and walk-ins will appear here.' : 'Invite a guest to start a visit.'}</p>
+        {scoped.length>0&&(query||filter)&&<button type="button" className="admin-secondary" onClick={clearFilters}>Clear filters</button>}</div>
         :!staff||filter==='PENDING'&&canReview?<div className="visitor-records">{visible.map(r=><article className="visitor-card visitor-record" key={r.id}>
           <header><h3>{r.full_name}</h3><VisitBadge record={r}/></header>
           {staff&&<p>{r.host_name} · {r.room_label}</p>}

@@ -102,6 +102,17 @@ public class ResidentNotificationController {
               ))
             )
             UNION ALL
+            SELECT 'holding:' || CAST(e.id AS VARCHAR(20)), 'HOLDING',i.application_id,
+              CASE e.event_type WHEN 'RECEIVED' THEN 'Package ready for pickup' ELSE 'Package collected' END,
+              p.name,e.occurred_at,CAST(NULL AS TIMESTAMP WITH TIME ZONE)
+            FROM holding_item_transactions e JOIN holding_items i ON i.id=e.item_id
+            JOIN tenancies original ON original.id=i.tenancy_id JOIN properties p ON p.id=i.property_id
+            WHERE :staff=FALSE AND original.account_id=:accountId AND p.sample=FALSE
+              AND e.event_type IN ('RECEIVED','RELEASED') AND i.status IN ('READY','CLAIMED')
+              AND (original.status='ACTIVE' OR (original.end_kind='TRANSFER' AND EXISTS (
+                SELECT 1 FROM tenancies next WHERE next.application_id=original.application_id AND next.status='ACTIVE'
+              )))
+            UNION ALL
             SELECT 'reported-payment:' || CAST(s.id AS VARCHAR(36)), 'PAYMENT_REPORTED',s.id,
               'Payment reported',p.name,s.submitted_at,CAST(NULL AS TIMESTAMP WITH TIME ZONE)
             FROM bill_payment_submissions s JOIN properties p ON p.id=s.property_id

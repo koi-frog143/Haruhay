@@ -71,7 +71,7 @@ export function ShareVisitorLink({ url }: { url: string }) {
 
 export function LiveGuestPass({ shareToken }: { shareToken: string }) {
   const [pass, setPass] = useState<GuestPass>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ message: string; unavailable: boolean }>()
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
@@ -82,15 +82,15 @@ export function LiveGuestPass({ shareToken }: { shareToken: string }) {
         const path = status ? '/public/visitor-pass/updates?status=' + encodeURIComponent(status) : '/public/visitor-pass'
         const next = await api<GuestPass>(path, { token: shareToken }, 'POST', controller.signal)
         if (controller.signal.aborted) return
-        setPass(next); setError('')
+        setPass(next); setError(undefined)
         if (next.status && active.has(next.status)) timer = window.setTimeout(() => void refresh(next.status), 300)
       } catch (failure) {
         if (controller.signal.aborted) return
         if (failure instanceof ApiError && [404,410].includes(failure.status)) {
-          setPass(undefined); setError(failure.message)
+          setPass(undefined); setError({ message: failure.message, unavailable: true })
           return
         }
-        setError(failure instanceof Error ? failure.message : 'Unable to refresh the pass.')
+        setError({ message: failure instanceof Error ? failure.message : 'Unable to refresh the pass.', unavailable: false })
         timer = window.setTimeout(() => void refresh(), failure instanceof ApiError && failure.status === 429 ? 600_000 : 15_000)
       }
     }
@@ -100,7 +100,9 @@ export function LiveGuestPass({ shareToken }: { shareToken: string }) {
 
   return <>
     {pass && <VisitorPassCard key={pass.token ?? pass.status} pass={pass} />}
-    {error && <div role="alert"><p>{error}</p><button className="admin-secondary" onClick={() => { setError(''); setRetry(attempt => attempt + 1) }}>Try again</button></div>}
+    {error && <div role="alert"><p>{error.message}</p>{error.unavailable
+      ? <p>Ask your host whether the visit is still planned and request their latest link.</p>
+      : <button className="admin-secondary" onClick={() => { setError(undefined); setRetry(attempt => attempt + 1) }}>Try again</button>}</div>}
     {!pass && !error && <p role="status">Opening your visitor pass…</p>}
   </>
 }
