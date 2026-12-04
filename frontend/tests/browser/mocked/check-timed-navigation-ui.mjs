@@ -99,7 +99,7 @@ try {
       await transition({ label: 'Sign in ' + width, action: () => browser.click('.public-header a[href="#/login"]'),
         variant: 'sign-in', outcome: 'Sign in to Haruhay', header, shot: width === 1440 ? 'desktop-sign-in-transition' : '' })
       await transition({ label: 'Room list ' + width, action: () => browser.click('.signup-entry a'),
-        variant: 'list', outcome: 'Rooms you can apply for', header })
+        variant: 'list', outcome: 'Find a room that fits.', header })
       await transition({ label: 'Room details ' + width, action: () => browser.click('.public-room-listing-actions a'),
         variant: 'detail', outcome: 'Rent and move-in costs', header })
       await transition({ label: 'Sign up ' + width, action: () => browser.click('.public-room-cost a.admin-primary'),
@@ -129,7 +129,7 @@ try {
       variant: 'sign-in', outcome: 'Forgot your password?', timing: readyTiming })
     await browser.evaluate('window.releaseRequest(200)')
     assert.equal(await browser.evaluate(has(skeleton + ' [data-variant="list"]')), false)
-    assert.equal(await browser.evaluate(visibleText('Rooms you can apply for')), false)
+    assert.equal(await browser.evaluate(visibleText('Find a room that fits.')), false)
   })
   await browser.check('Holding Station tabs remain usable with the keyboard and honor reduced motion', async () => {
     await open('/admin/holding-station', 1440, 'owner')

@@ -11,6 +11,7 @@ import { HOLDING_CATEGORIES, getHoldingResidents, HOLDING_SLOTS, getHoldingState
 import type { HoldingItem, ResidentId } from './holdingData'
 import { api, ApiError } from '../auth/registrationApi'
 import { useFormFeedback } from '../../shared/FormFeedback'
+import { useRecordHighlights } from '../../shared/useRecordHighlights'
 import './HoldingStation.css'
 
 type Tab = 'records' | 'inquiry'
@@ -68,7 +69,10 @@ function Status({ item }: { item: HoldingItem }) {
 }
 
 export default function HoldingStation({ admin = false }: { admin?: boolean }) {
-  const { state, loadError, loading, refresh } = useHoldingState()
+  const { state, scope, loadError, loading, refresh } = useHoldingState()
+  const records = useRecordHighlights(scope, loading || loadError ? null : new Map(
+    state.items.map(item => [String(item.id), JSON.stringify([item.status, item.slot, item.description])]),
+  ))
   const residents = useWorkspaceData(getHoldingResidents)
   const itemRoom = (item: HoldingItem) => item.room || residents[item.residentId]?.room || '—'
   const [registerOpen, setRegisterOpen] = useState(false)
@@ -225,7 +229,7 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
 
   function pickupCard(item: HoldingItem) {
     const isLetter = item.category === 'Letter / document'
-    return <article className="hs-card hs-pickup-card" key={item.id}>
+    return <article className="hs-card hs-pickup-card" key={item.id} data-live-record={item.id}>
       <h3>{item.description}</h3>
       <p className="hs-meta"><img src={asset(isLetter ? 'holding-file.svg' : 'holding-box-card.svg')} width={isLetter ? 34 : 38} height={isLetter ? 34 : 38} alt="" /><span>Received {item.received}</span></p>
       <div className="hs-card-footer"><span className="hs-tag">Shelf {item.slot}</span><button className="hs-button" type="button" onClick={() => open({ mode: 'pickup', id: item.id })}>View pickup details</button></div>
@@ -248,7 +252,7 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
         </form>
 
   return <HoldingWorkspace admin={admin} notice={notice} onNotice={setNotice} onDismissNotice={() => setNotice('')}>
-    <div className={'resident-content hs-content' + (dark ? ' hs-dark' : '')}>
+    <div ref={records} className={'resident-content hs-content' + (dark ? ' hs-dark' : '')}>
       {!admin ? <header className="resident-page-heading hs-heading">
         <div><span>YOUR DELIVERIES</span><h1>Holding station</h1><p>Every item is kept safely until you are ready to collect.</p></div>
         <div className="hs-view-controls">
@@ -278,7 +282,7 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
         </section>
         <section aria-labelledby="hs-collected-title">
           <div className="hs-section-heading hs-history-heading"><h2 id="hs-collected-title">Recently collected</h2><button type="button" onClick={() => open({ mode: 'history' })}>History <span aria-hidden="true">→</span></button></div>
-          {collected.length ? collected.slice(0, 3).map(item => <article className="hs-card hs-collected-card" key={item.id}><div><h3>{item.description}</h3><span className="hs-tag hs-collected">Collected {item.claimed}</span></div><p>{item.code} • {itemRoom(item)} • Front desk</p></article>) : <p className="hs-empty">Nothing collected yet.</p>}
+          {collected.length ? collected.slice(0, 3).map(item => <article className="hs-card hs-collected-card" key={item.id} data-live-record={item.id}><div><h3>{item.description}</h3><span className="hs-tag hs-collected">Collected {item.claimed}</span></div><p>{item.code} • {itemRoom(item)} • Front desk</p></article>) : <p className="hs-empty">Nothing collected yet.</p>}
         </section>
       </> : <>
         <nav className="hs-tabs" aria-label="Front desk sections">{([['records', 'Holding records'], ['inquiry', 'Walk-in inquiries']] as const).map(([id, title]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { if (tab !== id) { setTab(id); setTabStep(step => (step ?? 0) + 1); setError('') } }}>{title}</button>)}</nav>
@@ -287,7 +291,7 @@ export default function HoldingStation({ admin = false }: { admin?: boolean }) {
         {tab === 'records' && <>
           <div className="hs-toolbar"><label>Find a package<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Code, item, resident or tracking number" /></label><label>Status<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All statuses</option><option value="Ready">Ready for pickup</option><option value="Claimed">Collected</option></select></label><button type="button" className="hs-button hs-primary" onClick={() => { setRegistrationResidentId(''); recordFeedback.reset(); setRegisterOpen(true); setError('') }}>Record held item</button></div>
           <p className="ux-results-count hs-status-summary" role="status">{visible.length} of {state.items.length} holding records</p><div className="hs-table-wrap"><table className="hs-table" role="table"><caption className="hs-sr-only">Holding station records</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Item</th><th role="columnheader" scope="col">Held for</th><th role="columnheader" scope="col">Shelf</th><th role="columnheader" scope="col">Received</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Actions</th></tr></thead><tbody role="rowgroup">
-            {visible.map(item => <tr role="row" key={item.id}><th scope="row" role="rowheader" data-label="Item">{item.description}<small>{item.code}{item.tracking && ' • ' + item.tracking}</small></th><td role="cell" data-label="Recipient">{residentName(item.residentId)}<small>{itemRoom(item)}</small></td><td role="cell" data-label="Storage slot">{item.slot}</td><td role="cell" data-label="Received">{item.received}</td><td role="cell" data-label="Status"><Status item={item} /></td><td role="cell" data-label="Actions"><div className="hs-actions">{item.status === 'Ready' && <button className="hs-button hs-primary" type="button" onClick={() => { setVisitor(null); open({ mode: 'release', id: item.id }) }}>Release</button>}<button className="hs-button" type="button" onClick={() => open({ mode: 'details', id: item.id })}>Details</button><button className="hs-button" type="button" onClick={() => open({ mode: 'edit', id: item.id })}>Edit</button><button className="hs-button hs-danger" type="button" onClick={() => open({ mode: 'delete', id: item.id })}>Delete</button></div></td></tr>)}
+            {visible.map(item => <tr role="row" key={item.id} data-live-record={item.id}><th scope="row" role="rowheader" data-label="Item">{item.description}<small>{item.code}{item.tracking && ' • ' + item.tracking}</small></th><td role="cell" data-label="Recipient">{residentName(item.residentId)}<small>{itemRoom(item)}</small></td><td role="cell" data-label="Storage slot">{item.slot}</td><td role="cell" data-label="Received">{item.received}</td><td role="cell" data-label="Status"><Status item={item} /></td><td role="cell" data-label="Actions"><div className="hs-actions">{item.status === 'Ready' && <button className="hs-button hs-primary" type="button" onClick={() => { setVisitor(null); open({ mode: 'release', id: item.id }) }}>Release</button>}<button className="hs-button" type="button" onClick={() => open({ mode: 'details', id: item.id })}>Details</button><button className="hs-button" type="button" onClick={() => open({ mode: 'edit', id: item.id })}>Edit</button><button className="hs-button hs-danger" type="button" onClick={() => open({ mode: 'delete', id: item.id })}>Delete</button></div></td></tr>)}
             {!visible.length && <tr><td colSpan={6} className="hs-empty">{query || filter !== 'all' ? <>No packages match these filters. <button type="button" className="admin-link-button" onClick={() => { setQuery(''); setFilter('all') }}>Clear filters</button></> : 'No packages recorded yet.'}</td></tr>}
           </tbody></table></div>
         </>}

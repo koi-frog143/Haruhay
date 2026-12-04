@@ -30,14 +30,14 @@ export default function LandingPage() {
       <section id="haruhay-way" className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-intro">
           <p className="landing-eyebrow">Boarding houses &amp; dormitories</p>
-          <h1 id="landing-title">Find a room. <em>Feel at home.</em></h1>
+          <h1 id="landing-title">Find a room. <span>Feel at home.</span></h1>
           <p className="landing-description">Compare living spaces, see the full cost, and find a place that fits.</p>
           <div className="landing-cta">
             <a className="landing-button landing-button-primary" href="#/register?browse=1">Browse rooms</a>
           </div>
         </div>
         <figure className="landing-photograph">
-          <div className="landing-photo-frame">
+          <div className="landing-photo-frame" data-photo-ready={photoState === 'ready' || undefined}>
             {photoState !== 'unavailable' && <img src="./assets/landing/reference-room.jpg" width="1600" height="1108" fetchPriority="high"
               alt="A single bed and a wooden study desk in a compact room" hidden={photoState !== 'ready'}
               onLoad={() => setPhotoState('ready')} onError={() => setPhotoState('unavailable')} />}

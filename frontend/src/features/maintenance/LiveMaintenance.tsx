@@ -7,6 +7,7 @@ import ResidentDialog from '../../shared/ResidentDialog'
 import LiveMaintenanceDetail from './LiveMaintenanceDetail'
 import MaintenanceReport from './MaintenanceReport'
 import MaintenanceNotifications from './MaintenanceNotifications'
+import { NotificationButton } from '../notifications/ResidentInbox'
 import PropertyStaffRoster from '../settings/PropertyStaffRoster'
 import { downloadCsv, useWorkspaceData } from '../../shared/workspaceStore'
 import { getWorkspaceSession } from '../../app/workspaceSession'
@@ -56,7 +57,7 @@ function TechnicianFrame({ children, notice, setNotice }: { children: ReactNode;
   const unread = notices.filter(notice => !notice.read_at).length
   useEffect(() => { document.title = 'Maintenance jobs | Haruhay' }, [])
   return <StaffWorkspace title="Technician workspace" home={ticketPath('technician')} section="Assigned jobs" notice={notice} onNotice={setNotice}
-    actions={<button className="admin-secondary" onClick={() => setNotifications(true)}>Notifications{unread > 0 ? ' (' + unread + ')' : ''}</button>}>
+    actions={<NotificationButton count={unread} onOpen={() => setNotifications(true)} />}>
     <div className="maintenance-live">{children}</div>
     {notifications && <ResidentDialog title="Notifications" footerNote="" onClose={() => setNotifications(false)}>
       <MaintenanceNotifications role="technician" onNavigate={() => setNotifications(false)} />

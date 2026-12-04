@@ -140,6 +140,7 @@ try {
       await button(owner, 'Save holding record')
       await text(owner, 'Holding record saved. Ready for pickup.')
       await text(resident, label)
+      await wait(resident, `Array.from(document.querySelectorAll('.hs-pickup-card[data-live-highlight]')).some(card => card.textContent.includes(${JSON.stringify(label)}))`)
       await wait(resident, 'window.holdingSignals > 0')
       await text(resident, 'Package ready for pickup')
       const inbox = (await api(resident, '/resident/notifications')).data

@@ -1,22 +1,12 @@
-@font-face {
-  font-family: 'Instrument Serif';
-  src: url('/assets/landing/instrument-serif-italic.ttf') format('truetype');
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-}
-
 .landing-page { min-height: 100svh; background: #f9f3ea; background: var(--warm, #f9f3ea); }
 .landing-main { width: min(100%, 1440px); margin-inline: auto; padding: 48px 48px 0; }
 .landing-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48.36%); align-items: center; gap: 56px; }
 .landing-intro { min-width: 0; display: grid; justify-items: start; gap: 22px; }
 .landing-eyebrow { margin: 0; color: var(--clay); font-size: 14px; font-weight: 600; }
 .landing-intro h1 { margin: 0; font-size: clamp(46px, 5.3vw, 76px); line-height: 1.06; letter-spacing: -.035em; }
-.landing-intro h1 em {
+.landing-intro h1 span {
   display: block;
   color: var(--clay);
-  font: italic 400 clamp(60px, 6.67vw, 96px)/.9 'Instrument Serif', Georgia, serif;
-  letter-spacing: -1px;
 }
 .landing-description { margin: 0; max-width: 40ch; color: var(--muted); font-size: 18px; line-height: 1.47; }
 .landing-button { display: inline-flex; align-items: center; justify-content: center; padding: 10px 16px; border: 1px solid transparent; font-size: 14px; font-weight: 600; }
@@ -57,7 +47,6 @@
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .landing-intro { gap: 16px; }
   .landing-intro h1 { font-size: clamp(41px, 13vw, 51px); }
-  .landing-intro h1 em { font-size: clamp(50px, 16.67vw, 65px); }
   .landing-description { font-size: 15px; }
   .landing-cta, .landing-cta .landing-button { width: 100%; }
   .landing-photo-frame { --photo-offset: 10px; }

@@ -8,34 +8,42 @@ import type { ResidentFilters } from './AdminResidentDialogs'
 import { SettingsDialog } from '../settings/AdminSettings'
 import { getResidents } from './residentsData'
 import { getSettings } from '../settings/settingsData'
-import { getAllMaintenanceTickets } from '../maintenance/maintenanceData'
 import { billStatus, paymentDateLabel } from '../billing/paymentApi'
 import { getPropertyBilling, money, periodLabel } from '../billing/billingData'
-import { useHoldingState } from '../holding/holdingData'
 import { manilaInputDate, useWorkspaceData } from '../../shared/workspaceStore'
 import { profileInitials } from '../resident/profileData'
 import { OwnerTenancyActions } from '../resident/ResidentTenancy'
 import { useListReturn } from '../../shared/useListReturn'
 import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import { WebIcon } from '../../shared/WebIcon'
+import { useRecordHighlights } from '../../shared/useRecordHighlights'
 
-function CollectionChart() {
-  const billing = useWorkspaceData(getPropertyBilling)
-  const available = useWorkspaceData(() => {
-    const workspace = getWorkspaceSession()
-    return Boolean(workspace?.collections && !workspace.paymentError)
-  })
-  const max = Math.max(0, ...billing.monthly.map(month => Math.abs(month.amount)))
-  return <section className="admin-panel admin-chart">
-    <h2>Collection trend</h2>
-    <p>Net verified payments · {billing.period.slice(0, 4)} · amounts in PHP</p>
+const compactPeso = new Intl.NumberFormat('en-PH', {
+  style: 'currency', currency: 'PHP', notation: 'compact', maximumFractionDigits: 1,
+})
+
+function CollectionChart({ billing, available, today }: {
+  billing: ReturnType<typeof getPropertyBilling>; available: boolean; today: string
+}) {
+  const months = billing.monthly.slice(-4)
+  const max = Math.max(0, ...months.map(month => Math.abs(month.amount)))
+  const hasCollections = billing.monthly.some(month => month.amount !== 0)
+  const through = paymentDateLabel(today).replace(/, \d{4}$/u, '')
+  return <section className="admin-panel admin-chart" aria-labelledby="collection-heading">
+    <h2 id="collection-heading" className="web-icon-label"><WebIcon name="wallet" tile />Collection trend</h2>
+    <p>Net verified payments · PHP · Through {through}</p>
     {!available ? <p className="admin-chart-empty">Collection totals are unavailable.</p>
-      : max === 0 ? <p className="admin-chart-empty">Net collections are {money(0)} every month so far this year.</p>
-        : <><div className="admin-bars" role="img" aria-label={billing.monthly.map(month => `${month.label}: ${money(month.amount)}`).join(', ')}>
-          {billing.monthly.map(month => <div className="admin-bar-column" key={month.label}>
-            <span data-negative={month.amount < 0} style={{ height: `${Math.abs(month.amount) / max * 85}%` }} title={`${month.label}: ${money(month.amount)}`} />
-            <small>{month.label}</small>
-          </div>)}
-        </div>
+      : !hasCollections ? <p className="admin-chart-empty">Net collections this year: {money(0)}.</p>
+        : <>
+          {max > 0 ? <div className="admin-bars" role="img" aria-label={months.map(month => `${month.label}: ${money(month.amount)}`).join(', ')}>
+            {months.map(month => <div className="admin-bar-column" key={month.label}>
+              <div className="admin-bar-value">
+                <small>{compactPeso.format(month.amount)}</small>
+                <span data-negative={month.amount < 0} style={{ height: `${Math.abs(month.amount) / max * 64}px` }} title={money(month.amount)} />
+              </div>
+              <small>{month.label}</small>
+            </div>)}
+          </div> : <p className="admin-chart-empty">Net collections are {money(0)} for the months shown.</p>}
           <details className="admin-chart-values">
             <summary>View monthly totals</summary>
             <dl>{billing.monthly.map(month => <div key={month.label}><dt>{month.label}</dt><dd>{money(month.amount)}</dd></div>)}</dl>
@@ -43,111 +51,107 @@ function CollectionChart() {
         </>}
   </section>
 }
+
 export function AdminDashboard() {
   const live = useWorkspaceData(getWorkspaceSession)
   const residents = useWorkspaceData(getResidents)
-  const tickets = useWorkspaceData(getAllMaintenanceTickets)
-  const { state: holding, loadError: holdingError } = useHoldingState()
-  const [today] = useState(() => manilaInputDate().slice(0, 10))
+  const today = manilaInputDate().slice(0, 10)
   const rooms = live?.rooms ?? []
   const capacity = rooms.reduce((sum, room) => sum + room.capacity, 0)
   const active = rooms.reduce((sum, room) => sum + room.active, 0)
   const held = rooms.reduce((sum, room) => sum + room.held, 0)
   const available = rooms.reduce((sum, room) => sum + Math.max(0, room.capacity - room.active - room.held), 0)
   const payments = (live?.payments ?? []).filter(payment => payment.status === 'PENDING')
-    .sort((left, right) => (left.submitted_at || '').localeCompare(right.submitted_at || ''))
+    .sort((left, right) => left.submitted_at.localeCompare(right.submitted_at))
   const overdue = (live?.bills ?? []).filter(bill => bill.balance > 0 && (bill.billing_grace_through || bill.due_date) < today)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+    .sort((left, right) => left.due_date.localeCompare(right.due_date))
   const applications = (live?.applications ?? []).filter(application => application.status === 'PENDING_APPROVAL')
     .sort((left, right) => (left.submitted_at || '').localeCompare(right.submitted_at || ''))
-  const urgent = tickets.filter(ticket => ticket.priority === 'High' && ticket.status !== 'Resolved')
   const billing = useWorkspaceData(getPropertyBilling)
-  const overdueBalance = overdue.reduce((total, bill) => total + Number(bill.balance), 0)
-  const property = live?.properties.length === 1 ? live.properties[0].name : 'All properties'
-  const reviewRows = [
+  const property = live?.properties.length === 1 ? live.properties[0].name : live?.properties.length ? 'All properties' : 'Owner workspace'
+  const rows = [
     ...payments.map(payment => ({
-      key: payment.id, label: 'Needs verification', tone: 'blue', title: payment.resident_name,
-      detail: [payment.property_name, payment.room_label, periodLabel(payment.period)].join(' · '),
-      amount: money(payment.amount), submitted: payment.submitted_at,
-      action: 'Review payment', href: '#/admin/payments/approvals?payment=' + encodeURIComponent(payment.id),
+      key: payment.id, icon: 'wallet' as const, label: 'Payment verification', name: payment.resident_name,
+      detail: [payment.room_label, periodLabel(payment.period) + ' bill', money(payment.amount) + ' reported'].join(' · '),
+      status: 'Awaiting verification', action: 'Review payment', href: '#/admin/payments/approvals?payment=' + encodeURIComponent(payment.id),
     })),
     ...applications.map(application => ({
-      key: application.id, label: 'Ready for review', tone: 'warm', title: application.full_name,
-      detail: [application.property_name, application.room_label, 'Email verified'].filter(Boolean).join(' · '),
-      amount: '', submitted: application.submitted_at,
-      action: 'Review application', href: '#/admin/applications?application=' + encodeURIComponent(application.id),
+      key: application.id, icon: 'receipt' as const, label: 'New application', name: application.full_name,
+      detail: [application.property_name, application.room_label].filter(Boolean).join(' · '),
+      status: 'Needs review', action: 'Review application', href: '#/admin/applications?application=' + encodeURIComponent(application.id),
     })),
-  ].sort((left, right) => (left.submitted || '').localeCompare(right.submitted || ''))
-  const overdueRows = overdue.map(bill => ({
-    key: bill.id, label: 'Overdue', tone: 'clay',
-    title: residents.find(resident => resident.id === bill.application_id)?.fullName ?? bill.room_label,
-    detail: [bill.property_name, bill.room_label, 'Due ' + paymentDateLabel(bill.due_date)].join(' · '),
-    amount: money(bill.balance), action: 'View bill', href: '#/admin/billing?bill=' + encodeURIComponent(bill.id),
-  }))
-  const nextReview = payments.length ? { label: 'Review payments', href: '#/admin/payments/approvals' }
-    : applications.length ? { label: 'Review applications', href: '#/admin/applications?status=PENDING_APPROVAL' }
-      : overdue.length ? { label: 'View overdue bills', href: '#/admin/billing?bill=' + encodeURIComponent(overdue[0].id) } : null
-  return <AdminLayout active="Dashboard" node="187:1088">
-    <AdminHeading eyebrow={live?.properties.length ? property : 'Owner workspace'} title="Property overview"
-      description="Review the items that need a decision and see how your property is doing."
-      action={<time className="editorial-date" dateTime={today}>{paymentDateLabel(today)}</time>} />
+    ...overdue.map(bill => {
+      const days = Math.round((Date.parse(today) - Date.parse(bill.due_date)) / 86400000)
+      return {
+        key: bill.id, icon: 'calendar' as const, label: 'Overdue bill',
+        name: residents.find(resident => resident.id === bill.application_id)?.fullName ?? bill.property_name,
+        detail: [bill.room_label, money(bill.balance)].join(' · '),
+        status: `${days} ${days === 1 ? 'day' : 'days'} overdue`,
+        action: 'View bill', href: '#/admin/billing?bill=' + encodeURIComponent(bill.id),
+      }
+    }),
+  ]
+  const [featured, ...rest] = rows
+  const queue = useRecordHighlights(live?.account.id, live?.billingLoading || live?.paymentError ? null : new Map(
+    rows.map(row => [row.key, JSON.stringify([row.status, row.detail])]),
+  ))
+
+  return <AdminLayout active="Dashboard" node="281:263">
+    <header className="admin-heading editorial-owner-heading">
+      <p className="editorial-property-name">{property}</p>
+      <h1 tabIndex={-1}>Property overview</h1>
+      <p>See what needs a decision and how the property is doing.</p>
+    </header>
     {live?.billingLoading ? <div className="editorial-dashboard-loading"><LoadingSkeleton variant="dashboard" label="Loading property overview" /></div>
-    : <div className="editorial-dashboard editorial-owner-dashboard">
-      <div className="editorial-owner-column">
-        <section className="editorial-attention" aria-labelledby="attention-heading">
-          <div className="editorial-attention-header"><h2 id="attention-heading">Needs attention</h2>
-            {nextReview && <a className="admin-primary" href={nextReview.href}>{nextReview.label}</a>}
-          </div>
+      : <div className="editorial-dashboard editorial-owner-dashboard" ref={queue}>
+        <section className="editorial-owner-column" aria-labelledby="owner-review-heading">
+          {featured && <header className="editorial-attention-header">
+            <div><h2 id="owner-review-heading">Needs attention</h2><p>Decisions awaiting review and overdue bills.</p></div>
+            <span className="editorial-attention-count">{rows.length} {rows.length === 1 ? 'item' : 'items'}</span>
+          </header>}
           {live?.paymentError && <p className="ux-status" data-tone="error" role="alert">{live.paymentError} <button type="button" className="admin-link-button" onClick={() => void refreshPaymentRecords().catch(() => {})}>Retry billing records</button></p>}
-          {[
-            { id: 'overdue', label: 'Overdue bills', items: overdueRows,
-              hint: 'Oldest due dates first.', empty: live?.paymentError ? 'Billing could not be refreshed.' : 'No bills are past the due date and grace period.',
-              links: [{ href: '#/admin/billing', text: 'Billing overview' }] },
-            { id: 'review', label: 'Ready for review', items: reviewRows,
-              hint: live?.paymentError ? 'Payment reports may be out of date.' : 'Oldest submissions first.',
-              empty: live?.paymentError ? 'No applications to review. Payment reports could not be refreshed.' : 'No payment reports or applications need review.',
-              links: [{ href: '#/admin/payments/approvals', text: 'Payment queue' }, { href: '#/admin/applications?status=PENDING_APPROVAL', text: 'Application queue' }] },
-          ].map(group => <section className="admin-panel editorial-queue-group" aria-labelledby={`owner-${group.id}-heading`} key={group.id}>
-            <h3 id={`owner-${group.id}-heading`}>{group.label}<span className="editorial-label">{live?.paymentError && group.id === 'overdue' ? 'Unavailable' : group.items.length}</span></h3>
-            <p>{group.items.length ? group.hint : group.empty}</p>
-            {group.items.length > 0 && <ul className="editorial-queue">{group.items.slice(0, 5).map(row => <li key={row.key}>
-              <div><h4>{row.title}</h4><p>{row.detail}</p></div>
-              <div className="editorial-queue-status"><span className="editorial-label" data-tone={row.tone}>{row.label}</span>{row.amount && <strong>{row.amount}</strong>}</div>
-              <a className="admin-secondary" href={row.href}>{row.action}</a>
-            </li>)}</ul>}
-            {group.items.length > 5 && <div className="editorial-links">
-              {group.links.map(link => <a href={link.href} key={link.href}>{link.text}</a>)}
+          {featured ? <>
+            <article className="admin-panel editorial-owner-feature" data-live-record={featured.key}>
+              <div className="editorial-feature-heading">
+                <span className="web-icon-label"><WebIcon name={featured.icon} tile />{featured.label}</span>
+                <span className="editorial-label" data-tone={featured.icon === 'calendar' ? 'warning' : 'blue'}>{featured.status}</span>
+              </div>
+              <h3>{featured.name}</h3>
+              <p>{featured.detail}</p>
+              <a className="admin-primary" href={featured.href}>{featured.action}</a>
+            </article>
+            {rest.length > 0 && <ul className="editorial-activity-list">
+              {rest.slice(0, 4).map(row => <li key={row.key} data-live-record={row.key}>
+                <a className="editorial-activity-row" href={row.href} aria-label={row.action + ' for ' + row.name}>
+                  <div className="web-icon-label"><WebIcon name={row.icon} tile />
+                    <div><h3>{row.label}</h3><p>{row.name} · {row.detail}</p></div>
+                  </div>
+                  <strong>{row.status}</strong>
+                </a>
+              </li>)}
+            </ul>}
+            {rest.length > 4 && <div className="editorial-links">
+              {payments.length > 0 && <a href="#/admin/payments/approvals">Payment queue</a>}
+              {applications.length > 0 && <a href="#/admin/applications?status=PENDING_APPROVAL">Application queue</a>}
+              {overdue.length > 0 && <a href="#/admin/billing">Billing overview</a>}
             </div>}
-          </section>)}
+          </> : <div className="admin-panel editorial-owner-empty">
+            <span className="editorial-label" data-tone={live?.paymentError ? 'warning' : 'success'}>{live?.paymentError ? 'Some records are unavailable' : 'All caught up'}</span>
+            <h2 id="owner-review-heading">{live?.paymentError ? 'No applications need review' : 'Nothing needs your attention'}</h2>
+            <p>{live?.paymentError ? 'Retry the billing records to check for payment reports and overdue bills.' : 'New payment reports, applications, and overdue bills will appear here.'}</p>
+          </div>}
         </section>
-        <CollectionChart />
-      </div>
-      <div className="editorial-owner-column">
-      <section className="admin-panel editorial-occupancy" aria-labelledby="occupancy-heading">
-        <h2 id="occupancy-heading">Occupancy</h2>
-        {capacity > 0 ? <>
-          <strong>{active} <small>of {capacity} places occupied</small></strong>
-          <progress aria-label="Occupied places" value={active} max={capacity} />
-          <dl><div><dt>Available</dt><dd>{available}</dd></div><div><dt>Reserved</dt><dd>{held}</dd></div></dl>
-        </> : <p>No rooms have been added yet.</p>}
-        <a className="admin-secondary" href="#/admin/property">View rooms</a>
-      </section>
-      <section className="admin-panel editorial-occupancy" aria-labelledby="collection-heading">
-        <h2 id="collection-heading">{periodLabel(billing.period)} collections</h2>
-        <strong>{live?.paymentError ? 'Unavailable' : money(billing.collected)}</strong>
-        <p>Net verified payments</p>
-        <dl><div><dt>Overdue balance</dt><dd>{live?.paymentError ? 'Unavailable' : money(overdueBalance)}</dd></div><div><dt>Reports to verify</dt><dd>{live?.paymentError ? 'Unavailable' : payments.length}</dd></div></dl>
-      </section>
-      <section className="admin-panel editorial-attention">
-        <h2>Property activity</h2>
-        <ul className="editorial-queue">
-          <li><div><h3>Maintenance</h3><p>{urgent.length} high-priority {urgent.length === 1 ? 'ticket' : 'tickets'}</p></div><a className="admin-secondary" href="#/admin/maintenance">View tickets</a></li>
-          <li><div><h3>Holding Station</h3><p>{holdingError || holding.items.filter(item => item.status === 'Ready').length + ' ready for pickup'}</p></div><a className="admin-secondary" href="#/admin/holding-station">View packages</a></li>
-          <li><div><h3>Visitor logbook</h3><p>Review requests and record movements.</p></div><a className="admin-secondary" href="#/admin/logbook">Open logbook</a></li>
-        </ul>
-      </section>
-      </div>
-    </div>}
+        <div className="editorial-owner-column">
+          <section className="admin-panel editorial-occupancy" aria-labelledby="occupancy-heading">
+            <h2 className="web-icon-label" id="occupancy-heading"><WebIcon name="residents" tile />Occupancy</h2>
+            {capacity > 0 ? <>
+              <strong>{active} of {capacity} places occupied</strong>
+              <dl><div><dt>Available</dt><dd>{available}</dd></div><div><dt>Held</dt><dd>{held}</dd></div></dl>
+            </> : <p>No rooms have been added yet. <a href="#/admin/property">View rooms</a></p>}
+          </section>
+          <CollectionChart billing={billing} available={Boolean(live?.collections && !live.paymentError)} today={today} />
+        </div>
+      </div>}
   </AdminLayout>
 }
 
@@ -230,5 +234,5 @@ export function AdminBilling({ billId }: { billId: string }) {
   const [settingsDialog, setSettingsDialog] = useState<'billing' | 'reports' | null>(null)
   const [posting,setPosting]=useState(false)
   const [notice, setNotice] = useState('')
-  return <AdminLayout active="Billing & payments" node="18:2541" notice={notice} onDismissNotice={() => setNotice('')}><AdminHeading eyebrow="FINANCIAL OPERATIONS" title="Billing overview" description="Track agreed rates, posted bills and payment records." action={<div className="payment-live-actions"><button className="admin-secondary" onClick={()=>void refreshPaymentRecords().then(()=>setNotice('Billing refreshed.')).catch(()=>setNotice('Could not refresh billing.'))}>Refresh billing</button><button className="admin-primary" onClick={()=>setPosting(true)}>Post monthly bill</button></div>} />{getWorkspaceSession()?.paymentError && <p className="ux-status" data-tone="error" role="alert">{getWorkspaceSession()?.paymentError}</p>}{posting&&<PostMonthlyBill onClose={()=>setPosting(false)} onSaved={message=>{setPosting(false);setNotice(message)}}/>}{billId && <section className="admin-panel editorial-focused-record"><h2>{focusedBill ? periodLabel(focusedBill.period) + ' bill' : 'Bill unavailable'}</h2>{focusedBill ? <><p>{focusedBill.property_name} · {focusedBill.room_label}</p><p>Due {paymentDateLabel(focusedBill.due_date)} · {billStatus[focusedBill.bill_status]}</p><strong>{money(focusedBill.balance)} outstanding</strong></> : <p>This bill could not be found among your property records.</p>} <a href="#/admin/billing">Back to all balances</a></section>}<div className="admin-billing-top"><section className="admin-billing-balance" aria-labelledby="monthly-collections-title"><span className="billing-statement-icon"><img src="./assets/dashboard/billing-file.svg" width="26" height="26" alt="" /></span><h2 id="monthly-collections-title">{periodLabel(billing.period)} collections</h2><strong>{live?.collections && !live.paymentError ? money(billing.collected) : 'Unavailable'}</strong><p>Net verified payments this month</p></section><AdminMetrics node="18:2541" items={[{ value: money(billing.outstanding), label: 'Outstanding', icon: 'imgIconWallet1' }, { value: billing.balances.filter(bill => bill.balance > 0).length, label: 'Pending rent', icon: 'imgIconClock' }]} /></div><div className="admin-two-column"><CollectionChart /><section className="admin-panel admin-attention"><h2>Finance shortcuts</h2><a className="admin-attention-link" href="#/admin/payments/approvals"><span><AdminIcon node="18:2541" name="imgIconCard" /></span><div><strong>Review payment proofs</strong><small>{billing.pending.length} to review</small></div></a><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('billing')}><span><AdminIcon node="18:2541" name="imgIconCalendar" /></span><div><strong>Monthly billing settings</strong><small>{'Due dates, automatic posting and run history'}</small></div></button><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('reports')}><span><AdminIcon node="18:2541" name="imgIconFile" /></span><div><strong>Export collections report</strong><small>CSV spreadsheet</small></div></button></section></div><div className="admin-section-heading"><h2>Resident balances · {periodLabel(billing.period)}</h2></div><AdminTable columns={['Resident', 'Room', 'Charges', 'Approved', 'Balance']} rows={billing.balances.map(bill => ({ key: bill.resident.id, cells: [<a href={`#/admin/residents/${bill.resident.id}`}>{bill.resident.fullName}</a>, bill.resident.room, <div>{money(bill.total)}<small>Agreed monthly: {money(bill.agreedMonthly)}{bill.posted?' / Bill posted':' / No bill posted'}</small></div>, money(bill.paid), money(bill.balance)] }))} />{settingsDialog && <SettingsDialog kind={settingsDialog} onClose={() => setSettingsDialog(null)} onSaved={message => { setSettingsDialog(null); setNotice(message) }} />}</AdminLayout>
+  return <AdminLayout active="Billing & payments" node="18:2541" notice={notice} onDismissNotice={() => setNotice('')}><AdminHeading eyebrow="FINANCIAL OPERATIONS" title="Billing overview" description="Track agreed rates, posted bills and payment records." action={<div className="payment-live-actions"><button className="admin-secondary" onClick={()=>void refreshPaymentRecords().then(()=>setNotice('Billing refreshed.')).catch(()=>setNotice('Could not refresh billing.'))}>Refresh billing</button><button className="admin-primary" onClick={()=>setPosting(true)}>Post monthly bill</button></div>} />{getWorkspaceSession()?.paymentError && <p className="ux-status" data-tone="error" role="alert">{getWorkspaceSession()?.paymentError}</p>}{posting&&<PostMonthlyBill onClose={()=>setPosting(false)} onSaved={message=>{setPosting(false);setNotice(message)}}/>}{billId && <section className="admin-panel editorial-focused-record"><h2>{focusedBill ? periodLabel(focusedBill.period) + ' bill' : 'Bill unavailable'}</h2>{focusedBill ? <><p>{focusedBill.property_name} · {focusedBill.room_label}</p><p>Due {paymentDateLabel(focusedBill.due_date)} · {billStatus[focusedBill.bill_status]}</p><strong>{money(focusedBill.balance)} outstanding</strong></> : <p>This bill could not be found among your property records.</p>} <a href="#/admin/billing">Back to all balances</a></section>}<div className="admin-billing-top"><section className="admin-billing-balance" aria-labelledby="monthly-collections-title"><span className="billing-statement-icon"><img src="./assets/dashboard/billing-file.svg" width="26" height="26" alt="" /></span><h2 id="monthly-collections-title">{periodLabel(billing.period)} collections</h2><strong>{live?.collections && !live.paymentError ? money(billing.collected) : 'Unavailable'}</strong><p>Net verified payments this month</p></section><AdminMetrics node="18:2541" items={[{ value: money(billing.outstanding), label: 'Outstanding', icon: 'imgIconWallet1' }, { value: billing.balances.filter(bill => bill.balance > 0).length, label: 'Pending rent', icon: 'imgIconClock' }]} /></div><div className="admin-two-column"><CollectionChart billing={billing} available={Boolean(live?.collections && !live.paymentError)} today={manilaInputDate().slice(0, 10)} /><section className="admin-panel admin-attention"><h2>Finance shortcuts</h2><a className="admin-attention-link" href="#/admin/payments/approvals"><span><AdminIcon node="18:2541" name="imgIconCard" /></span><div><strong>Review payment proofs</strong><small>{billing.pending.length} to review</small></div></a><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('billing')}><span><AdminIcon node="18:2541" name="imgIconCalendar" /></span><div><strong>Monthly billing settings</strong><small>{'Due dates, automatic posting and run history'}</small></div></button><button className="admin-attention-link admin-link-button" onClick={() => setSettingsDialog('reports')}><span><AdminIcon node="18:2541" name="imgIconFile" /></span><div><strong>Export collections report</strong><small>CSV spreadsheet</small></div></button></section></div><div className="admin-section-heading"><h2>Resident balances · {periodLabel(billing.period)}</h2></div><AdminTable columns={['Resident', 'Room', 'Charges', 'Approved', 'Balance']} rows={billing.balances.map(bill => ({ key: bill.resident.id, cells: [<a href={`#/admin/residents/${bill.resident.id}`}>{bill.resident.fullName}</a>, bill.resident.room, <div>{money(bill.total)}<small>Agreed monthly: {money(bill.agreedMonthly)}{bill.posted?' / Bill posted':' / No bill posted'}</small></div>, money(bill.paid), money(bill.balance)] }))} />{settingsDialog && <SettingsDialog kind={settingsDialog} onClose={() => setSettingsDialog(null)} onSaved={message => { setSettingsDialog(null); setNotice(message) }} />}</AdminLayout>
 }

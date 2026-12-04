@@ -19,9 +19,9 @@ await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: String.raw
     tenancy_ended_at: '2026-12-03T18:00:00Z' }
   window.admissions = query.has('pending') ? [ended, { id: 'new-request', status: 'PENDING_APPROVAL', property_name: 'Another house' }]
     : query.has('another') ? [ended, active] : [active]
-  window.endStay = () => {
+  window.endStay = (signal = true) => {
     window.admissions = [ended]
-    window.dispatchEvent(new Event('focus'))
+    if (signal) window.dispatchEvent(new Event('focus'))
   }
   window.blocked = new Set(query.getAll('hold'))
   window.releaseResponses = []
@@ -129,6 +129,27 @@ try {
     await wait('location.hash === "#/account/tenancy-ended"')
     assert.equal(await browser.evaluate('!!document.querySelector(".resident-nav,.payment-history-toolbar")'), false)
     await browser.contains('December 4, 2026')
+  })
+  await browser.check('Cached billing stays hidden when a move-out event was missed', async () => {
+    await open('/resident/payments', 1440)
+    await wait('!!document.querySelector(".billing-overview")')
+    await browser.evaluate('window.endStay(false); window.blocked.add("/api/account/admissions")')
+    await browser.route('/resident/payments/history')
+    await wait('window.releaseResponses.length > 0 && !!document.querySelector(".workspace-initial-loading")')
+    assert.equal(await browser.evaluate('!!document.querySelector(".billing-overview,.payment-history-toolbar")'), false)
+    await release('/api/account/admissions')
+    await wait('location.hash === "#/account/tenancy-ended" && !!document.querySelector(".tenancy-ended-card")')
+    await browser.contains('Tenancy terminated')
+  })
+  await browser.check('A denied resident request rechecks access even without a focus or live event', async () => {
+    await open('/resident/payments', 390)
+    await wait('!!document.querySelector(".billing-overview")')
+    await browser.evaluate('window.endStay(false); window.blocked.add("/api/resident/bills")')
+    await browser.click('.billing-heading-actions button')
+    await wait('window.releaseResponses.length > 0')
+    await release('/api/resident/bills', 403)
+    await wait('location.hash === "#/account/tenancy-ended" && !!document.querySelector(".tenancy-ended-card")')
+    assert.equal(await browser.evaluate('!!document.querySelector(".billing-overview,.resident-nav")'), false)
   })
   await browser.finish()
 } finally {

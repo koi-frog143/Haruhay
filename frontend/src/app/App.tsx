@@ -64,6 +64,11 @@ export default function App() {
   const monitorAccess = useSyncExternalStore(subscribeWorkspaceSession, monitorResidentAccess)
   useVisitorUpdates(monitorAccess, () => { void recheckResidentAccess().catch(() => {}) }, 20_000, 'tenancy')
   useEffect(() => {
+    const recheck = () => { void recheckResidentAccess().catch(() => {}) }
+    window.addEventListener('haruhay-resident-access-denied', recheck)
+    return () => window.removeEventListener('haruhay-resident-access-denied', recheck)
+  }, [])
+  useEffect(() => {
     const onHashChange = (event: HashChangeEvent) => {
       const hash = window.location.hash
       if (new URL(event.newURL).hash !== hash) return

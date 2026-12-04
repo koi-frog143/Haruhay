@@ -99,7 +99,7 @@ try {
     await text('Continue to application')
     assert.equal(await b.evaluate('location.hash'), details)
     await b.evaluate('history.back()')
-    await text('Rooms you can apply for')
+    await text('Find a room that fits.')
     await b.evaluate('history.forward()')
     await text('Continue to application')
     await b.click('.public-room-cost .admin-primary')
@@ -168,16 +168,16 @@ try {
     for (const width of [1440, 768, 390]) {
       await b.viewport(width)
       await route('/admin/dashboard')
-      await text('Needs attention')
+      await text('Property overview')
       await geometry()
-      assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".admin-sidebar")).backgroundColor'), 'rgb(242, 234, 224)')
+      if (width === 1440) assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".admin-sidebar")).backgroundColor'), 'rgb(255, 240, 230)')
       await b.screenshot('after-' + width + '-owner-overview')
     }
     await b.evaluate(`(() => {
-      const list = document.querySelector('.editorial-queue-group .editorial-queue')
+      const list = document.querySelector('.editorial-owner-dashboard .editorial-activity-list')
       const first = list?.firstElementChild
       if (!first) return
-      first.querySelector('h4').textContent = 'Maria Encarnacion Santos Villanueva de la Cruz'
+      first.querySelector('p').textContent = 'Maria Encarnacion Santos Villanueva de la Cruz'
       for (let index = 0; index < 6; index++) list.append(first.cloneNode(true))
     })()`)
     await geometry()

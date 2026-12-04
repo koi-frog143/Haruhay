@@ -6,6 +6,7 @@ import com.haruhay.backend.Repository.VisitorUpdateRepository;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.CacheControl;
@@ -84,11 +85,17 @@ public class VisitorUpdates {
 
     @TransactionalEventListener
     public void tenancyChanged(TenancyService.AccessChanged change) {
+        if (!guests.isEmpty()) {
+            var affected = Set.copyOf(repository.requestsForTenancy(change.tenancyId()));
+            guests.forEach((id,guest)->{if(affected.contains(guest.request()))complete(id,guest);});
+        }
         streams.forEach((id,stream)->{
             try {
                 stream.session().getCreationTime();
                 if (authentication.sessionIsCurrent(change.accountId(), stream.email(), stream.credentials()))
                     stream.emitter().send(SseEmitter.event().name("tenancy").data("changed"));
+                else if (repository.countVisitRecipients(stream.email(), stream.credentials(), change.propertyId(), change.accountId())>0)
+                    stream.emitter().send(SseEmitter.event().name("visitors").data("changed"));
             } catch(IOException | IllegalStateException closed) {
                 streams.remove(id);
                 stream.emitter().complete();

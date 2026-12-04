@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TenancyService {
-    public record AccessChanged(UUID accountId) {}
+    public record AccessChanged(UUID accountId, UUID tenancyId, UUID propertyId) {}
 
     private final TenancyRepository repository;
     private final RoomAgreementService agreements;
@@ -54,7 +54,7 @@ public class TenancyService {
         end(locked,owner,"MOVE_OUT",reason,effective);
         cancelProposals(tenancy,owner,"Tenancy ended");
         audit(tenancy,"TENANCY_ENDED",owner,effective,reason);
-        events.publishEvent(new AccessChanged(id(locked,"account_id")));
+        events.publishEvent(new AccessChanged(id(locked,"account_id"),tenancy,id(stay,"property_id")));
         return summary(email,tenancy);
     }
 
@@ -134,7 +134,7 @@ public class TenancyService {
         repository.insertDestinationTenancy(next, reservation, id(stay,"application_id"), id(stay,"account_id"), destination, effective, owner, id(proposal,"offer_id"));
         repository.completeTransfer(next, effective, owner, transfer);
         audit(transfer,"ROOM_TRANSFER_COMPLETED",owner,effective,stay.get("room_label")+" → "+newRoom.get("label"));
-        events.publishEvent(new AccessChanged(id(locked,"account_id")));
+        events.publishEvent(new AccessChanged(id(locked,"account_id"),source,id(stay,"property_id")));
         return transfer(transfer);
     }
 

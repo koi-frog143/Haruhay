@@ -242,6 +242,8 @@ try {
       await wait('location.hash === "#/account/tenancy-ended" && !!document.querySelector(".tenancy-ended-card")', residentPage, 75)
       assert.equal(await residentPage.evaluate('!!document.querySelector(".billing-overview,.resident-nav")'), false)
       assert.equal(await residentPage.evaluate('document.activeElement.id'), 'tenancy-ended-title')
+      await residentPage.contains('Tenancy terminated')
+      await residentPage.contains('Resident services and billing are closed for this stay.')
       await residentPage.contains('Upper room')
       assert.match(await residentPage.evaluate('document.querySelector("time").dateTime'), /^\d{4}-\d{2}-\d{2}T/)
       assert.equal(await residentPage.evaluate('document.body.innerText.includes("Move-out confirmed")'), false)
@@ -268,6 +270,7 @@ try {
       await wait('!!document.querySelector(".tenancy-ended-card")', residentPage)
       await login(newEmail, password, residentPage)
       assert.equal(await residentPage.evaluate('location.hash'), '#/account/tenancy-ended')
+      await residentPage.contains('Effective date')
 
       assert.equal((await api('/public/rooms/' + newRoom.id)).available, 1)
       assert.equal((await api('/owner/bills')).find(row => row.id === bill.id).balance, 2000)

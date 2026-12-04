@@ -22,6 +22,7 @@ let sessionGeneration = 0
 let billingGeneration = 0
 let lastWorkspaceLoad = 0
 let workspaceRequest: Promise<WorkspaceSession> | null = null
+let residentAccessRequest: { version: number; request: Promise<void> } | null = null
 const WORKSPACE_FRESHNESS_MS = 30_000
 
 export function getWorkspaceSession() { return session }
@@ -62,9 +63,9 @@ export function ensureWorkspaceSession() {
   return loadWorkspaceSession()
 }
 
-export function loadWorkspaceSession(account?: Account, knownAdmissions?: Admission[]) {
+export function loadWorkspaceSession(account?: Account) {
   const version = ++sessionGeneration
-  const request = fetchWorkspaceSession(version, account, knownAdmissions).catch(error => {
+  const request = fetchWorkspaceSession(version, account).catch(error => {
     if (version === sessionGeneration && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       clearWorkspaceSession()
     }
@@ -76,12 +77,12 @@ export function loadWorkspaceSession(account?: Account, knownAdmissions?: Admiss
   return request
 }
 
-async function fetchWorkspaceSession(version: number, account?: Account, knownAdmissions?: Admission[]) {
+async function fetchWorkspaceSession(version: number, account?: Account) {
   const identity = account || await api<Account>('/account')
   const owner = identity.role === 'OWNER'
   const staff = identity.role === 'GUARD' || identity.role === 'TECHNICIAN'
   const [applications, properties, rooms] = await Promise.all([
-    staff ? Promise.resolve([]) : knownAdmissions ?? api<Admission[]>(owner ? '/owner/admissions' : '/account/admissions'),
+    staff ? Promise.resolve([]) : api<Admission[]>(owner ? '/owner/admissions' : '/account/admissions'),
     owner ? api<Property[]>('/owner/properties') : Promise.resolve([]),
     owner ? api<Room[]>('/owner/rooms') : Promise.resolve([]),
   ])
@@ -142,18 +143,31 @@ async function fetchWorkspaceSession(version: number, account?: Account, knownAd
   ])
   return updated
 }
-export async function recheckResidentAccess() {
+export function recheckResidentAccess(): Promise<void> {
   const workspace = session
   const version = sessionGeneration
-  if (workspace?.account.role !== 'APPLICANT' || !hasActiveStay(workspace.applications)) return
-  let applications: Admission[]
-  try { applications = await api<Admission[]>('/account/admissions') }
-  catch (error) {
-    if (version === sessionGeneration && error instanceof ApiError && error.status === 401) clearWorkspaceSession()
-    return
-  }
-  if (version !== sessionGeneration || residentAccessKey(applications) === residentAccessKey(workspace.applications)) return
-  await loadWorkspaceSession(workspace.account, applications)
+  if (workspace?.account.role !== 'APPLICANT' || !hasActiveStay(workspace.applications)) return Promise.resolve()
+  if (residentAccessRequest?.version === version) return residentAccessRequest.request
+  const request = api<Admission[]>('/account/admissions').then(async applications => {
+    if (version !== sessionGeneration) {
+      await workspaceRequest
+      return
+    }
+    if (residentAccessKey(applications) !== residentAccessKey(workspace.applications)) {
+      // Another tab may have signed into a different account since this workspace loaded.
+      await loadWorkspaceSession()
+    }
+  }).catch(error => {
+    if (version === sessionGeneration && error instanceof ApiError && error.status === 401) {
+      clearWorkspaceSession()
+      return
+    }
+    throw error
+  }).finally(() => {
+    if (residentAccessRequest?.request === request) residentAccessRequest = null
+  })
+  residentAccessRequest = { version, request }
+  return request
 }
 export async function refreshPaymentRecords() {
   const workspace = getWorkspaceSession()

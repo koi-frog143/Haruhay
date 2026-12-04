@@ -42,6 +42,8 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
   const [checked, setChecked] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [verifyCachedBilling] = useState(() => kind === 'resident' && !!workspace &&
+    hasActiveStay(workspace.applications) && ['#/resident/payments', '#/resident/payments/history'].includes(route.split('?')[0]))
   const resident = workspace?.account.role === 'APPLICANT'
   const redirect = workspace
     ? workspaceRedirect(workspace, kind, route)
@@ -54,7 +56,8 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
   useEffect(() => {
     let active = true
     const check = () => {
-      ensureWorkspaceSession().then(() => {
+      ensureWorkspaceSession().then(async () => {
+        if (verifyCachedBilling) await recheckResidentAccess()
         if (active) { setChecked(true); setError('') }
       }).catch(error => {
         if (!active) return
@@ -74,7 +77,7 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
       active = false
       window.removeEventListener('focus', onFocus)
     }
-  }, [attempt])
+  }, [attempt, verifyCachedBilling])
 
   function retry() {
     setError('')
@@ -83,11 +86,11 @@ export default function WorkspaceGate({ kind, route, children }: { kind: Workspa
   }
 
   if (redirect) return null
-  if (!workspace && !checked) return <main className="workspace-initial-loading">
+  if ((!workspace || verifyCachedBilling) && !checked) return <main className="workspace-initial-loading">
     <header><WorkspaceBrand /></header>
     <LoadingSkeleton variant={skeletonForRoute(route)} heading label="Loading your workspace" />
   </main>
-  if (error && !workspace) return <main className="registration-shell">
+  if (error && (!workspace || verifyCachedBilling)) return <main className="registration-shell">
     <p role="alert">{error}</p>
     <button type="button" className="admin-secondary" onClick={retry}>Try again</button>
     <a href="#/login">Back to sign in</a>

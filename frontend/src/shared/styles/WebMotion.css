@@ -1,0 +1,68 @@
+:root {
+  --detail-entrance: 240ms;
+  --drawer-entrance: 220ms;
+  --feedback-entrance: 200ms;
+  --web-ease-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-content[data-navigation-revealed] > :not(dialog, .landing-hero, .editorial-home-content, .ux-toast),
+  .navigation-content[data-navigation-revealed] > .editorial-home-content > :is(.editorial-resident-welcome, .editorial-dashboard),
+  .navigation-content[data-navigation-revealed] > .landing-hero .landing-intro,
+  .ux-dialog[open],
+  .payment-confirmation-step {
+    animation: web-content-enter var(--detail-entrance) var(--web-ease-out) backwards;
+  }
+
+  .landing-photo-frame[data-photo-ready] {
+    animation: web-photo-settle 300ms var(--web-ease-out) backwards;
+  }
+
+  .notification-prompt,
+  .ux-toast-message {
+    animation: web-content-enter var(--feedback-entrance) var(--web-ease-out) backwards;
+  }
+
+  :is(.admin-sidebar .ux-nav-group, .resident-nav) a,
+  .editorial-activity-row, .workspace-notification-button {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+
+  :is(.admin-primary, .admin-secondary, .landing-button, .ux-quiet):active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  [data-live-highlight] {
+    animation: web-record-change 800ms ease-out;
+  }
+
+  @media (max-width: 980px) {
+    :is(.admin-sidebar, .resident-sidebar) {
+      transition: transform var(--drawer-entrance) var(--web-ease-out),
+        opacity var(--drawer-entrance) ease-out, visibility 0s linear var(--drawer-entrance);
+    }
+
+    :is(.admin-sidebar, .resident-sidebar, .admin-backdrop, .resident-sidebar-backdrop).is-open {
+      transition-delay: 0s;
+    }
+
+    :is(.admin-backdrop, .resident-sidebar-backdrop) {
+      transition: opacity var(--drawer-entrance) ease-out, visibility 0s linear var(--drawer-entrance);
+    }
+  }
+}
+
+@keyframes web-content-enter {
+  from { opacity: .65; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes web-photo-settle {
+  from { opacity: .65; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes web-record-change {
+  from { box-shadow: inset 0 0 0 2px var(--blue); }
+  to { box-shadow: inset 0 0 0 2px transparent; }
+}

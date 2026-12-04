@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { getWorkspaceSession, signOutWorkspace } from '../app/workspaceSession'
 import WorkspaceBrand from './WorkspaceBrand'
 import NavigationRegion from './NavigationRegion'
-import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../features/notifications/ResidentInbox'
+import ResidentInbox, { NotificationButton, NotificationPrompt } from '../features/notifications/ResidentInbox'
 import { useLiveInbox } from '../features/notifications/useLiveInbox'
 
 type Props = {
@@ -37,9 +37,8 @@ export default function StaffWorkspace({ title, home, section, notice, onNotice,
         <div className="staff-header-actions">
           {account && <span className="staff-account-name">{account.full_name}</span>}
           {actions}
-          {account?.role === 'GUARD' && <button type="button" className="admin-secondary notification-launch" aria-label={`Notifications (${inbox.unread} unread)`} onClick={() => { setInboxOpen(true); void inbox.refresh() }}>
-            <img src="./assets/dashboard/icon-bell.svg" width="19" height="19" alt="" /><UnreadBadge count={inbox.unread} />
-          </button>}
+          {account?.role === 'GUARD' && <NotificationButton count={inbox.unread}
+            onOpen={() => { setInboxOpen(true); void inbox.refresh() }} />}
           <button className="admin-secondary" onClick={() => void signOutWorkspace().catch(error => onNotice(error instanceof Error ? error.message : 'Could not sign out. Please try again.'))}>Sign out</button>
         </div>
       </header>

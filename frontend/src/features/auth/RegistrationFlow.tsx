@@ -38,6 +38,19 @@ const approvalDelivery = (result: Delivery) => result.delivery === 'LOCAL_FILE'
 type Tools = { busy: boolean; run: (action: () => Promise<void>) => Promise<void>; notice: (value: string) => void; refresh: () => void }
 type Review = { app: Admission; action: 'offer' | 'approve' | 'corrections' | 'reject' | 'release' }
 
+function ApplicationActions({ app, busy, onReview }: { app: Admission; busy: boolean; onReview: (review: Review) => void }) {
+  if (app.status === 'PENDING_APPROVAL') {
+    return <div className="onboarding-row-actions"><button type="button" className="admin-primary" disabled={busy}
+      onClick={() => onReview({ app, action: 'approve' })}>Review</button></div>
+  }
+  if (app.status === 'CORRECTIONS_REQUESTED' || app.reservation_status === 'HELD') {
+    const action = app.status === 'CORRECTIONS_REQUESTED' ? 'offer' : 'release'
+    return <div className="onboarding-row-actions"><button type="button" className="admin-secondary" disabled={busy}
+      onClick={() => onReview({ app, action })}>{action === 'offer' ? 'Propose revised terms' : 'Cancel & release place'}</button></div>
+  }
+  return null
+}
+
 function Dialog({ title, children, close, error, busy }: { title: string; children: ReactNode; close: () => void; error: string; busy: boolean }) {
   return <ResidentDialog title={title} onClose={close} dismissOnBackdrop={false} footerNote="" busy={busy}>
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -291,6 +304,13 @@ function Owner({ run, busy, notice, refresh, error, setup, rooms, properties, ap
   function closeReview() {
     if (focusId) history.replaceState(history.state, '', '#/admin/applications')
     setReview(null)
+    setProposal(null)
+  }
+  function switchReview(action: Review['action'], control: HTMLElement) {
+    const heading = control.closest('dialog')?.querySelector('h2')
+    setProposal(null)
+    setReview(current => current && { ...current, action })
+    requestAnimationFrame(() => heading?.focus({ preventScroll: true }))
   }
   if (setup) return <>
     <AdminHeading eyebrow="YOUR PROPERTY" title="Property & rooms" description="Set up your property, rooms, and occupancy limits." />
@@ -312,18 +332,37 @@ function Owner({ run, busy, notice, refresh, error, setup, rooms, properties, ap
     ].map(queue => <li key={queue.value}><button type="button" aria-pressed={filter === queue.value} onClick={() => setFilter(queue.value)}>{queue.label} <strong>{queue.count}</strong></button></li>)}</ul>
     <div className="onboarding-toolbar"><label className="admin-search"><AdminIcon node={node} name="imgIconSearch1" /><input aria-label="Search applications" type="search" placeholder="Search by name, email or property…" value={query} onChange={e => setQuery(e.target.value)} /></label><label>Show<select aria-label="Filter applications" value={filter} onChange={e => setFilter(e.target.value)}><option value="">All applications</option>{['PENDING_APPROVAL', 'AWAITING_EMAIL', 'CORRECTIONS_REQUESTED', 'REJECTED', 'APPROVED', 'CANCELLED'].map(s => <option key={s} value={s}>{label(s)}</option>)}</select></label></div>
     <p className="ux-results-count" role="status">{shown.length} of {apps.length} applications {(query || filter) && <button type="button" className="admin-link-button" onClick={() => { setQuery(''); setFilter('') }}>Clear filters</button>}</p>
-    <AdminTable columns={['Applicant', 'Property / room', 'Status', 'Actions']} empty={apps.length ? 'No applications match your search.' : 'No applications yet. Residents can apply through Create an account.'} rows={shown.map(a => ({ key: a.id, cells: [<div><strong>{a.full_name}</strong><small>{a.email}</small><small>{a.contact}</small></div>, <div>{a.property_name}<small>{a.room_label || a.offers?.[0]?.terms.label || 'Room terms not selected'}</small></div>, <div><AdminStatus>{label(a.status)}</AdminStatus>{a.reservation_status === 'HELD' && <small className="onboarding-held">Reservation still held</small>}{a.review_reason && <small>{a.review_reason}</small>}</div>, <div className="onboarding-row-actions">
-      {a.status === 'PENDING_APPROVAL' && <button className="admin-primary" disabled={busy} onClick={() => setReview({ app: a, action: 'approve' })}>Review & approve</button>}
-      {['PENDING_APPROVAL','CORRECTIONS_REQUESTED'].includes(a.status) && <button className="admin-secondary" onClick={()=>setReview({app:a,action:'offer'})}>Propose room / revised terms</button>}{['PENDING_APPROVAL'].includes(a.status) && <><button className="admin-secondary" disabled={busy} onClick={() => setReview({ app: a, action: 'corrections' })}>Request corrections</button><button className="admin-secondary" disabled={busy} onClick={() => setReview({ app: a, action: 'reject' })}>Reject</button></>}
-      {a.reservation_status === 'HELD' && <button className="admin-secondary" disabled={busy} onClick={() => setReview({ app: a, action: 'release' })}>Cancel & release place</button>}
-    </div>] }))} />
+    <AdminTable columns={['Applicant', 'Property / room', 'Status', 'Actions']} empty={apps.length ? 'No applications match your search.' : 'No applications yet. Residents can apply through Sign up.'} rows={shown.map(a => ({ key: a.id, cells: [
+      <div><strong>{a.full_name}</strong><small>{a.email}</small><small>{a.contact}</small></div>,
+      <div>{a.property_name}<small>{a.room_label || a.offers?.[0]?.terms.label || 'Room terms not selected'}</small></div>,
+      <div><AdminStatus>{label(a.status)}</AdminStatus>{a.reservation_status === 'HELD' && <small className="onboarding-held">Reservation still held</small>}{a.review_reason && <small>{a.review_reason}</small>}</div>,
+      <ApplicationActions app={a} busy={busy} onReview={setReview} />,
+    ] }))} />
     {review && <Dialog busy={busy} title={review.action === 'offer' ? 'Propose revised room terms' : review.action === 'approve' ? 'Approve room assignment' : review.action === 'release' ? 'Cancel and release reserved place' : review.action === 'reject' ? 'Reject application' : 'Request corrections'} error={error} close={closeReview}>
       <p>{review.app.full_name} · {review.app.email}</p><p>{review.action === 'approve' ? 'Confirm the selected room and accepted agreement. Approval starts their tenancy and opens resident services.' : review.action === 'release' ? 'This explicitly frees the held place and cancels the application.' : 'Any existing reservation stays held until you explicitly release it.'}</p>
       <form className="registration-form" onSubmit={e => { e.preventDefault(); const d = new FormData(e.currentTarget); run(async () => { const result = await api<Delivery & { message: string }>('/owner/admissions/' + review.app.id + '/' + review.action, { reason: String(d.get('reason')), ...(review.action === 'offer' ? {roomId:String(d.get('roomId')),roomVersion:Number(d.get('roomVersion')),quote:d.get('quote')===''?null:Number(d.get('quote'))} : {}), ...(review.action === 'approve' ? { roomId: String(d.get('roomId')) } : {}) }); closeReview(); notice((review.action==='approve'?review.app.full_name+' approved. '+(review.app.offers?.[0]?.terms.label||'The room')+' tenancy is active.':result.message) + (result.delivery ? ' ' + (review.action==='approve'?approvalDelivery(result):result.delivery==='FAILED'?'Update saved, but notification email delivery failed.':result.delivery==='LOCAL_FILE'?'No email sent: the update is in the local development mail folder.':'The mail server accepted the update notification.') : '')); refresh() }) }}>
         {review.app.offers?.[0] && (rooms as unknown as RoomTerms[]).find(r=>r.id===review.app.offers?.[0].room_id)?.terms_version!==review.app.offers?.[0]?.room_version && <p className="room-note">The listing has changed since this offer. Send a revised offer and obtain acceptance before approval.</p>}{review.app.offers?.[0] && <details className="room-agreement"><summary>Accepted room terms / Offer {review.app.offers[0].version} / {review.app.offers[0].accepted_at?'Accepted':'Awaiting acceptance'}</summary><Terms compact room={review.app.offers[0].terms}/></details>}
         {review.action === 'offer' && <><label>Room<select name="roomId" required onChange={e=>{const input=e.currentTarget.form?.elements.namedItem('roomVersion') as HTMLInputElement;const room=(rooms as unknown as RoomTerms[]).find(r=>r.id===e.target.value);setProposal(room||null);if(input)input.value=String(room?.terms_version)}} defaultValue=""><option value="" disabled>Choose proposed room</option>{(rooms as unknown as RoomTerms[]).filter(r=>r.property_id===review.app.property_id).map(r=><option value={r.id} key={r.id}>{r.label} / Listing version {r.terms_version}</option>)}</select></label><input name="roomVersion" type="hidden"/>{proposal&&<Terms room={proposal}/>}<label>Applicant monthly quote (PHP; leave blank to use listing)<input name="quote" type="number" min="0" step="0.01"/></label><p>Changes require the applicant to accept the exact new offer before final approval. No place is reserved.</p></>}
         {review.action === 'approve' && <><input type="hidden" name="roomId" value={review.app.offers?.[0]?.room_id||''}/><section className="approval-room"><span>CONFIRMED ROOM</span><strong>{review.app.offers?.[0]?.terms.label||'No room selected'}</strong>{review.app.offers?.[0] && <p>Monthly rent: {(review.app.offers[0].terms.applicant_monthly_rent == null ? 'To be confirmed' : new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(review.app.offers[0].terms.applicant_monthly_rent))}</p>}<p>Approval uses only the latest room and terms accepted by the applicant. To change them, send a revised offer first.</p>{!review.app.offers?.[0]?.accepted_at&&<p role="alert">The applicant must accept the latest offer before approval.</p>}</section></>}
-        <label>Reason / review notes<textarea name="reason" required rows={4} maxLength={1000} /></label><button className="admin-primary" disabled={busy||(review.action==='approve'&&!review.app.offers?.[0]?.accepted_at)}>{review.action === 'approve' ? 'Approve & start tenancy' : review.action === 'release' ? 'Confirm cancel & release' : 'Save review'}</button>
+        <label>Reason / review notes<textarea name="reason" required rows={4} maxLength={1000} /></label>
+        <div className="onboarding-review-actions">
+          <button className="admin-primary" disabled={busy || (review.action === 'approve' && !review.app.offers?.[0]?.accepted_at)}>{review.action === 'approve' ? 'Approve & start tenancy' : review.action === 'release' ? 'Confirm cancel & release' : 'Save review'}</button>
+          {review.action === 'approve' && <button type="button" className="admin-secondary" disabled={busy}
+            onClick={event => switchReview('corrections', event.currentTarget)}>Request corrections</button>}
+          {review.action !== 'approve' && review.app.status === 'PENDING_APPROVAL' && <button type="button" className="ux-quiet" disabled={busy}
+            onClick={event => switchReview('approve', event.currentTarget)}>Back to review</button>}
+        </div>
+        {(review.action === 'approve' || (review.action === 'offer' && review.app.reservation_status === 'HELD' && review.app.status !== 'PENDING_APPROVAL')) && <details className="onboarding-more-actions">
+          <summary>More actions</summary>
+          <div className="onboarding-action-options">
+            {review.action === 'approve' && <>
+              <button type="button" disabled={busy} onClick={event => switchReview('offer', event.currentTarget)}>Propose revised terms</button>
+              <button type="button" disabled={busy} onClick={event => switchReview('reject', event.currentTarget)}>Reject application</button>
+            </>}
+            {review.app.reservation_status === 'HELD' && <button type="button" disabled={busy}
+              onClick={event => switchReview('release', event.currentTarget)}>Cancel & release place</button>}
+          </div>
+        </details>}
       </form>
     </Dialog>}
   </>
