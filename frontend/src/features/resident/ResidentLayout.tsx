@@ -5,24 +5,24 @@ import NavigationRegion from '../../shared/NavigationRegion'
 import './ResidentDashboard.css'
 import { getResidentProfile, residentPhotoUrl } from './profileData'
 import LiveResidentSupport from '../support/LiveResidentSupport'
-import ResidentInbox, { NotificationPrompt, UnreadBadge } from '../notifications/ResidentInbox'
+import ResidentInbox, { NotificationButton, NotificationPrompt } from '../notifications/ResidentInbox'
 import { useLiveInbox } from '../notifications/useLiveInbox'
 import ResidentAvatar from './ResidentAvatar'
 import { useWorkspaceData } from '../../shared/workspaceStore'
 import WorkspaceBrand from '../../shared/WorkspaceBrand'
-
-const asset = (name: string) => `./assets/dashboard/${name}`
+import { WebIcon } from '../../shared/WebIcon'
+import type { WebIconName } from '../../shared/WebIcon'
 
 export type ResidentSection = 'Dashboard' | 'Logbook' | 'Maintenance' | 'Holding station' | 'Payments' | 'Community' | 'My profile' | 'Application status'
 
-const navigation: Array<{ label: ResidentSection; title?: string; icon: string; href: string }> = [
-  { label: 'Dashboard', title: 'Home', icon: 'icon-home.svg', href: '#/resident/dashboard' },
-  { label: 'Logbook', title: 'Visitors', icon: 'icon-book-nav.svg', href: '#/resident/logbook' },
-  { label: 'Maintenance', title: 'Repairs', icon: 'icon-ticket-nav.svg', href: '#/resident/maintenance' },
-  { label: 'Holding station', title: 'Holding Station', icon: 'icon-box-nav.svg', href: '#/resident/holding-station' },
-  { label: 'Payments', title: 'Billing', icon: 'icon-wallet-nav.svg', href: '#/resident/payments' },
-  { label: 'Community', icon: 'icon-heart-nav.svg', href: '#/resident/community' },
-  { label: 'My profile', icon: 'icon-user-nav.svg', href: '#/resident/profile' },
+const navigation: Array<{ label: ResidentSection; title?: string; icon: WebIconName; href: string }> = [
+  { label: 'Dashboard', title: 'Home', icon: 'home', href: '#/resident/dashboard' },
+  { label: 'Logbook', title: 'Visitors', icon: 'logbook', href: '#/resident/logbook' },
+  { label: 'Maintenance', title: 'Repairs', icon: 'repair', href: '#/resident/maintenance' },
+  { label: 'Holding station', title: 'Holding Station', icon: 'parcel', href: '#/resident/holding-station' },
+  { label: 'Payments', title: 'Billing', icon: 'wallet', href: '#/resident/payments' },
+  { label: 'Community', icon: 'community', href: '#/resident/community' },
+  { label: 'My profile', icon: 'profile', href: '#/resident/profile' },
 ]
 
 type OpenPanel = 'account' | null
@@ -40,6 +40,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
   const live = getWorkspaceSession()
   const limited = Boolean(live && !hasActiveStay(live.applications))
   const home = live ? workspaceHome(live) : '#/resident/dashboard'
+  const stay = live?.applications.find(application => application.tenancy_status === 'ACTIVE')
   async function signout(event: MouseEvent<HTMLAnchorElement>) {
     if (!live) return
     event.preventDefault()
@@ -76,6 +77,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
     const returnFocus = menuButton.current
     document.body.style.overflow = 'hidden'
     const links = () => Array.from(sidebar.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])
+      .filter(control => control.getClientRects().length)
     links()[0]?.focus()
     const trap = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return
@@ -113,28 +115,21 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
 
     <aside ref={sidebar} inert={narrow && !navigationOpen} id="resident-navigation" className={'resident-sidebar ' + (navigationOpen ? 'is-open' : '')} aria-label="Resident portal navigation">
       <WorkspaceBrand className="resident-brand" href={home} />
+      <div className="workspace-menu-heading">
+        <h2>Resident portal</h2>
+        <button className="ux-quiet" type="button" onClick={() => setNavigationOpen(false)}>Close</button>
+      </div>
 
       <nav className="resident-nav" aria-label="Resident portal">
         <p>Resident portal</p>
-        {!limited && navigation.map(item => {
-          const className = item.label === activeSection ? 'active' : ''
-          const content = <>
-            <img src={asset(item.icon)} width="21" height="21" alt="" />
-            <span>{item.title ?? item.label}</span>
-          </>
-
-          return <a
-                className={className}
-                href={item.href}
-                key={item.label}
-                aria-current={item.label === activeSection ? 'page' : undefined}
-                onClick={() => setNavigationOpen(false)}
-              >{content}</a>
-        })}
+        {!limited && navigation.map(item => <a href={item.href} key={item.label}
+          aria-current={item.label === activeSection ? 'page' : undefined} onClick={() => setNavigationOpen(false)}>
+          <WebIcon name={item.icon} /><span>{item.title ?? item.label}</span>
+        </a>)}
       </nav>
 
       <div className="resident-sidebar-footer">
-        {!limited && <button className="admin-link-button resident-support-link" type="button" onClick={() => { setTool('support'); setNavigationOpen(false) }}>Support</button>}
+        {!limited && <button className="admin-link-button resident-support-link" type="button" onClick={() => { setTool('support'); setNavigationOpen(false) }}><WebIcon name="support" />Support</button>}
         <a className="resident-signout" href="#/login" onClick={signout}>Sign out</a>
       </div>
     </aside>
@@ -147,19 +142,11 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
         <div className="resident-topbar-actions">
           {!limited && <>
             <div className="resident-popover-anchor">
-              <button
-                className="resident-icon-button resident-inbox-launch"
-                type="button"
-                aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
-                aria-haspopup="dialog"
-                onClick={() => { setOpenPanel(null); setTool('notifications'); void inbox.refresh() }}
-              >
-                <img src={asset('icon-bell.svg')} width="21" height="21" alt="" />
-                <span>Notifications</span>
-                <UnreadBadge count={unread} />
-              </button>
+              <NotificationButton className="resident-icon-button resident-inbox-launch" count={unread}
+                onOpen={() => { setOpenPanel(null); setTool('notifications'); void inbox.refresh() }} />
             </div>
             <button className="admin-secondary resident-header-support" type="button" onClick={() => setTool('support')}>Support</button>
+            {stay && <span className="workspace-property">{stay.property_name}</span>}
           </>}
 
           <div className="resident-popover-anchor">
@@ -190,7 +177,7 @@ export default function ResidentLayout({ activeSection, breadcrumb, notice, onNo
         : <LiveResidentSupport onClose={() => setTool(null)} />)}
 
       <div className={'resident-status ux-toast ' + (notice ? 'is-visible' : '')} role="status" aria-live="polite">
-        {notice}
+        {notice && <span className="ux-toast-message" key={notice}>{notice}</span>}
         {notice && <button type="button" aria-label="Dismiss message" onClick={onDismissNotice}>×</button>}
       </div>
     </section>

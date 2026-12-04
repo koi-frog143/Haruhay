@@ -1,4 +1,5 @@
 import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import { WebIcon } from '../../shared/WebIcon'
 import { useState } from 'react'
 import ResidentDialog from '../../shared/ResidentDialog'
 import { announcementLink } from '../announcements/announcementApi'
@@ -26,8 +27,14 @@ function destination(item: Notice, role: InboxRole) {
   }
 }
 
-export function UnreadBadge({ count }: { count: number }) {
-  return count > 0 && <span className="notification-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>
+export function NotificationButton({ count, onOpen, label = 'Notifications', className = '' }: {
+  count: number; onOpen: () => void; label?: string; className?: string
+}) {
+  return <button type="button" className={`workspace-notification-button ${className}`}
+    aria-label={count ? `${label} (${count} unread)` : label} title={label} aria-haspopup="dialog" onClick={onOpen}>
+    <WebIcon name="bell" />
+    {count > 0 && <span className="notification-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+  </button>
 }
 
 export function NotificationPrompt({ inbox, role, onOpen }: { inbox: Inbox; role: InboxRole; onOpen: () => void }) {

@@ -176,6 +176,12 @@ public class HoldingStationRepository {
             """, mapper, applicationId, ownerId);
     }
 
+    public boolean lockActiveTenancy(UUID tenancyId) {
+        return !db.queryForList(
+            "SELECT id FROM tenancies WHERE id=? AND status='ACTIVE' FOR UPDATE", UUID.class, tenancyId
+        ).isEmpty();
+    }
+
     public Integer countOccupiedSlots(UUID propertyId, String slot) {
         return db.queryForObject("SELECT count(*) FROM holding_items WHERE property_id=? AND slot=? AND status='READY'", Integer.class, propertyId, slot);
     }

@@ -125,7 +125,7 @@ try {
     await text('Balance after approval')
     const afterApproval = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 }).format(bill.total - initial.amount)
     assert.equal(await b.evaluate('document.querySelector(".editorial-payment-impact dl > div:last-child dd")?.textContent'), afterApproval)
-    await button('Approve payment','dialog')
+    await button('Continue to verification','dialog')
     await text('Confirm you checked')
     await b.click('dialog input[type=checkbox]')
     await b.tab()
@@ -133,7 +133,13 @@ try {
     for (const width of [390,768,1440]) {
       await b.viewport(width);await geometry();await b.screenshot(width+'-owner-review')
     }
-    await button('Approve payment','dialog')
+    await button('Continue to verification','dialog')
+    await text('Confirm payment verification')
+    await button('Cancel','dialog')
+    assert.equal(await b.evaluate('document.activeElement.textContent.trim()'), 'Continue to verification')
+    assert.equal((await api('/owner/payments/'+initial.id)).data.status,'PENDING')
+    await button('Continue to verification','dialog')
+    await button('Verify and issue receipt','dialog')
     await text('Payment verified')
     const approval=(await api('/owner/payments/'+initial.id)).data
     assert.equal(approval.status,'APPROVED');assert.equal(approval.balance,bill.total-1000)
@@ -186,7 +192,8 @@ try {
   await b.check('Corrected payment closes the balance and CSV remains separate from receipts',async()=>{
     await login(owner,password);await showReview(correctedRef)
     await b.click('dialog input[type=checkbox]')
-    await button('Approve payment','dialog');await text('Payment verified')
+    await button('Continue to verification','dialog')
+    await button('Verify and issue receipt','dialog');await text('Payment verified')
     await signInResident();await b.navigate('/resident/payments');await text('All posted bills paid')
     assert.equal((await residentBill()).bill_status,'PAID')
     await b.navigate('/resident/payments/history');await button('Export CSV')

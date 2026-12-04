@@ -34,7 +34,8 @@ try {
         if (window.holdSessionResponse) await new Promise(resolve => { window.releaseSessionResponse = resolve })
         return window.sessionResponse === 200 ? json(identity) : json({ message: 'Could not verify this session.' }, window.sessionResponse)
       }
-      if (url === '/api/account/admissions') return json([{ id: 'stay', status: 'APPROVED', tenancy_status: 'ACTIVE', property_name: 'Test House', room_label: '101' }])
+      if (url === '/api/account/admissions') return json([{ id: 'stay', status: 'APPROVED', tenancy_status: 'ACTIVE', property_name: 'Test House', room_label: '101',
+        tenancy_offer: { terms: { house_rules: 'Quiet hours begin at 10 PM. '.repeat(25), charges: [] } } }])
       if (url === '/api/resident/notifications/unread-count') return json({ unread: 0 })
       if (url === '/api/owner/payment-collections') return json({ outstanding: 0, period: '2026-12', months: window.collectionMonths })
       if (url === '/api/maintenance/tickets') return json(window.maintenanceTickets)
@@ -146,37 +147,41 @@ try {
     await browser.viewport(1440)
   })
 
-  await browser.check('Collection trend sits close to the review queue and fits twelve months on a phone', async () => {
+  await browser.check('Collection trend matches the overview layout and keeps the full year available', async () => {
     await browser.click('a[href="#/admin/dashboard"]')
     await waitFor('Boolean(document.querySelector(".admin-chart-empty:not([inert] *)"))')
     const emptyChart = await browser.evaluate(`(() => {
-      const queue = document.getElementById('attention-heading').closest('section')
+      const occupancy = document.getElementById('occupancy-heading').closest('section').getBoundingClientRect()
       const chart = document.querySelector('.admin-chart').getBoundingClientRect()
-      return { gap: chart.top - queue.getBoundingClientRect().bottom, height: chart.height }
+      return { gap: chart.top - occupancy.bottom, height: chart.height, aligned: Math.abs(chart.left - occupancy.left) <= 1 }
     })()`)
+    assert.ok(emptyChart.aligned)
     assert.ok(emptyChart.gap > 0 && emptyChart.gap <= 20)
     assert.ok(emptyChart.height < 160)
     assert.equal(await browser.evaluate('!!document.querySelector(".admin-bars")'), false)
     await browser.screenshot('collection-trend-empty')
 
-    await browser.evaluate('window.collectionMonths = { "2026-01": 3500, "2026-05": -700, "2026-12": 1200 }')
+    await browser.evaluate('window.collectionMonths = { "2026-05": -700, "2026-09": 3500, "2026-10": -700, "2026-12": 1200 }')
     await browser.click('a[href="#/admin/billing"]')
     await heading('Billing overview')
     await browser.click('.admin-heading .payment-live-actions button')
-    await waitFor('document.querySelectorAll(".admin-bar-column").length === 12')
+    await waitFor('document.querySelectorAll(".admin-bar-column").length === 4')
+    await browser.click('a[href="#/admin/dashboard"]')
+    await heading('Property overview')
+    await waitFor('document.querySelectorAll(".admin-bar-column").length === 4')
     await browser.evaluate('document.querySelector(".admin-toast button")?.click()')
     for (const width of [1440, 768, 390]) {
       await browser.viewport(width)
       assert.equal(await browser.evaluate('document.documentElement.scrollWidth > innerWidth'), false)
       const chart = await browser.evaluate(`(() => {
         const bars = document.querySelector('.admin-bars')
-        const months = [...bars.querySelectorAll('small')].map(month => month.getBoundingClientRect())
-        const heights = [...bars.querySelectorAll('.admin-bar-column > span')].map(bar => bar.getBoundingClientRect().height)
+        const months = [...bars.querySelectorAll('.admin-bar-column > small')].map(month => month.getBoundingClientRect())
+        const heights = [...bars.querySelectorAll('.admin-bar-value > span')].map(bar => bar.getBoundingClientRect().height)
         return { height: bars.offsetHeight, overlaps: months.some((month, i) => i && month.left < months[i-1].right), heights }
       })()`)
       assert.ok(chart.height <= 164)
       assert.equal(chart.overlaps, false)
-      assert.ok(chart.heights[0] > chart.heights[11] && chart.heights[11] > chart.heights[4])
+      assert.ok(chart.heights[0] > chart.heights[3] && chart.heights[3] > chart.heights[1])
       await browser.evaluate('document.querySelector(".admin-chart").scrollIntoView({ block: "center" })')
       await browser.screenshot('collection-trend-' + width)
     }
@@ -194,7 +199,7 @@ try {
 
   await browser.check('Expired sessions clear the workspace and return to sign-in', async () => {
     await browser.evaluate('window.workspaceClockOffset += 31000; window.sessionResponse = 401')
-    await browser.click('a[href="#/admin/dashboard"]')
+    await browser.click('a[href="#/admin/applications"]')
     await heading('Sign in to Haruhay')
     assert.equal(await browser.evaluate('location.hash'), '#/login')
     assert.equal(await browser.evaluate('Boolean(document.querySelector(".admin-shell"))'), false)
@@ -203,6 +208,43 @@ try {
   await browser.viewport(390)
   await browser.send('Page.navigate', { url: browser.origin + '/?resident#/resident/dashboard' })
   await heading('Welcome home, Test')
+  await browser.check('The approved Visitors highlight has no stripe and the destination visibly moves into place', async () => {
+    await browser.viewport(1440)
+    await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+    const motion = await browser.evaluate(`new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Visitors entrance did not start')), 7000)
+      function observe(event) {
+        if (event.animationName !== 'web-content-enter' || !event.target.matches('.visitor-live')) return
+        clearTimeout(timer)
+        document.removeEventListener('animationstart', observe)
+        const element = event.target
+        const offset = new DOMMatrixReadOnly(getComputedStyle(element).transform).m42
+        const animation = element.getAnimations().find(item => item.animationName === 'web-content-enter')
+        animation.finished.then(() => resolve({ offset, settled: getComputedStyle(element).transform }))
+      }
+      document.addEventListener('animationstart', observe)
+      document.querySelector('.resident-nav a[href="#/resident/logbook"]').click()
+    })`)
+    assert.ok(motion.offset > 0)
+    assert.equal(motion.settled, 'none')
+    const selected = await browser.evaluate(`(() => {
+      const link = document.querySelector('.resident-nav a[aria-current=page]')
+      const style = getComputedStyle(link)
+      const icon = link.querySelector('img')
+      return { label: link.textContent.trim(), fill: style.backgroundColor, border: style.borderInlineStartWidth,
+        width: link.offsetWidth, height: link.offsetHeight, path: new URL(icon.src).pathname, loaded: icon.naturalWidth > 0 }
+    })()`)
+    assert.deepEqual(selected, {
+      label: 'Visitors', fill: 'rgb(230, 241, 248)', border: '0px', width: 192, height: 44,
+      path: '/assets/warm-editorial/logbook.svg', loaded: true,
+    })
+    await browser.screenshot('1440-visitors-selected')
+    await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+    await browser.click('.resident-nav a[href="#/resident/dashboard"]')
+    await heading('Welcome home, Test')
+    assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".editorial-resident-welcome")).animationName'), 'none')
+    await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+  })
   await browser.check('The resident header omits global search and keeps notifications, support and services accessible', async () => {
     for (const width of [1440, 768, 390]) {
       await browser.viewport(width)
@@ -245,7 +287,23 @@ try {
       await browser.viewport(width, 600)
       await browser.evaluate('window.scrollTo(0, 0)')
       const menu = 'button[aria-label="Open resident navigation"]'
-      await browser.click(menu)
+      if (width === 390) {
+        const movement = await browser.evaluate(`new Promise((resolve, reject) => {
+          const panel = document.querySelector('.resident-sidebar')
+          const timer = setTimeout(() => reject(Error('Menu did not move')), 5000)
+          panel.addEventListener('transitionstart', event => {
+            if (event.target !== panel || event.propertyName !== 'transform') return
+            clearTimeout(timer)
+            resolve(new DOMMatrixReadOnly(getComputedStyle(panel).transform).m42)
+          })
+          document.querySelector(${JSON.stringify(menu)}).click()
+        })`)
+        assert.ok(movement < 0)
+        await browser.evaluate('Promise.all(document.querySelector(".resident-sidebar").getAnimations().map(animation => animation.finished)).then(() => true)')
+        await browser.screenshot('390-resident-menu')
+      } else {
+        await browser.click(menu)
+      }
       await waitFor('document.activeElement.closest(".resident-sidebar") !== null')
       await browser.tab(true)
       assert.match(await browser.evaluate('document.activeElement.textContent'), /Sign out/)

@@ -91,7 +91,8 @@ export default function NavigationRegion({ children, variant, label, step, waiti
     {holding && <div key={destination} className={`navigation-placeholder ${className}`} data-navigation-skeleton>
       <LoadingSkeleton immediate variant={variant ?? route?.variant ?? 'detail'} label={label ?? route?.label ?? 'Loading section'} heading />
     </div>}
-    <div ref={content} className={holding ? 'navigation-content navigation-content-pending' : 'navigation-content'} inert={holding}>
+    <div ref={content} className={holding ? 'navigation-content navigation-content-pending' : 'navigation-content'}
+      data-navigation-revealed={destination !== null && !holding ? destination : undefined} inert={holding}>
       <RouteNavigation.Provider value={null}>
         <NavigationReadiness.Provider value={readiness}>
           {children}

@@ -70,8 +70,34 @@
 .onboarding-toolbar .admin-search { display:flex; flex:1; max-width:650px; width:auto; }
 .onboarding-toolbar > label:last-child { display:flex; align-items:center; gap:12px; font-size:13px; color:var(--muted); }
 .onboarding-toolbar select { border:1px solid var(--line); border-radius:10px; padding:11px; background:white; color:var(--ink); max-width:100%; }
-.onboarding-row-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; max-width:320px; }
-.onboarding-row-actions button { padding:10px 13px; }
+.onboarding-row-actions { display: flex; justify-content: flex-end; }
+.onboarding-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.onboarding-more-actions > summary {
+  width: fit-content;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.onboarding-action-options {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.onboarding-action-options button {
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+}
+.onboarding-action-options button:hover:not(:disabled) { background: var(--mist); }
 .onboarding-held { font-weight:700; color:#88601d !important; }
 .onboarding-setup-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin-top:30px; align-items:start; }
 .onboarding-setup-grid .registration-form { margin-top:20px; }

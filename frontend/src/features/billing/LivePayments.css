@@ -24,6 +24,9 @@
 .payment-receipt { padding: clamp(16px, 5vw, 38px); }
 .payment-receipt-brand { display: flex; align-items: center; gap: 8px; }
 .payment-receipt .payment-facts { margin-top: 24px; }
+.payment-review-dialog.payment-confirm-dialog { width: min(420px, calc(100% - 32px)); }
+.payment-confirmation-step > p:first-child { align-items: flex-start; margin: 0 0 16px; }
+.payment-confirmation-actions { display: grid; gap: 8px; }
 @media (max-width: 540px) {
   .payment-form-grid, .payment-facts { grid-template-columns: minmax(0,1fr); }
   .payment-review-dialog .payment-facts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }

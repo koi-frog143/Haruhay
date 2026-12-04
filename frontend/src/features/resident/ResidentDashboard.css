@@ -53,9 +53,6 @@
 }
 .resident-nav > a:hover,
 .resident-nav > button:hover { background: var(--mist); color: var(--ink); text-decoration: none; }
-.resident-nav > a.active,
-.resident-nav > button.active { background: var(--powder); color: var(--ink); font-weight: 700; }
-.resident-nav img { flex: 0 0 21px; }
 
 .resident-sidebar-footer {
   display: flex;

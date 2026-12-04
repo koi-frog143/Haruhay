@@ -16,7 +16,7 @@ export default function TenancyEnded() {
   const endedOn = ended && Number.isFinite(ended.getTime()) ? effectiveDate.format(ended) : ''
 
   useEffect(() => {
-    document.title = 'Tenancy ended | Haruhay'
+    document.title = 'Tenancy terminated | Haruhay'
     heading.current?.focus({ preventScroll: true })
   }, [])
 
@@ -33,12 +33,12 @@ export default function TenancyEnded() {
   return <div className="tenancy-ended-page">
     <PublicHeader page="tenancy-ended" />
     <main className="tenancy-ended-card" aria-labelledby="tenancy-ended-title">
-      <h1 id="tenancy-ended-title" ref={heading} tabIndex={-1}>Your tenancy has ended</h1>
-      <p>You no longer have access to resident services for this stay.</p>
+      <h1 id="tenancy-ended-title" ref={heading} tabIndex={-1}>Tenancy terminated</h1>
+      <p>Resident services and billing are closed for this stay.</p>
       {(stay?.property_name || stay?.room_label || endedOn) && <dl className="tenancy-ended-facts">
         {stay?.property_name && <div><dt>Property</dt><dd>{stay.property_name}</dd></div>}
         {stay?.room_label && <div><dt>Room</dt><dd>{stay.room_label}</dd></div>}
-        {endedOn && <div><dt>Ended on</dt><dd><time dateTime={stay?.tenancy_ended_at || undefined}>{endedOn}</time></dd></div>}
+        {endedOn && <div><dt>Effective date</dt><dd><time dateTime={stay?.tenancy_ended_at || undefined}>{endedOn}</time></dd></div>}
       </dl>}
       <p>Contact the property owner about final billing or copies of your records.</p>
       {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}

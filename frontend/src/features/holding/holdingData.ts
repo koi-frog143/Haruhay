@@ -137,6 +137,6 @@ export function useHoldingState() {
   const scope = holdingScope()
   useVisitorUpdates(scope !== 'signed-out', () => { void refresh().catch(() => {}) }, 20_000, 'holding')
   const value = state.scope === scope && state.generation === generation ? state.value : getHoldingState()
-  return { state: value, loading: value === EMPTY && !loadError, loadError, refresh }
+  return { state: value, scope, loading: value === EMPTY && !loadError, loadError, refresh }
 }
 

@@ -41,7 +41,7 @@ async function signup(address) {
     await navigate('/login')
     await b.click('.signup-entry a')
   } else await navigate('/register')
-  await text(browse ? 'Rooms you can apply for' : 'Create your account')
+  await text(browse ? 'Find a room that fits.' : 'Create your account')
   if (browse) {
     await until('Boolean(document.querySelector(".public-room-listing-actions a"))', 'room available')
     assert.equal(await evaluate('Boolean(document.querySelector("input[name=password]"))'), false)
@@ -55,9 +55,9 @@ async function signup(address) {
     await text('Fixed monthly cost')
     await text('Estimated move-in total')
     await b.click('.application-room-actions a')
-    await text('Rooms you can apply for')
+    await text('Find a room that fits.')
     await evaluate('history.back()'); await text('Apply for Shared room')
-    await evaluate('history.forward()'); await text('Rooms you can apply for')
+    await evaluate('history.forward()'); await text('Find a room that fits.')
     await evaluate('history.back()'); await text('Apply for Shared room')
     for (const width of [1440, 1920, 768, 390]) {
       await viewport(width)
@@ -153,7 +153,7 @@ try {
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
       await screenshot(width + '-signup-entry')
       await navigate('/register?browse=1')
-      await text('Rooms you can apply for')
+      await text('Find a room that fits.')
       assert.deepEqual(await headerGeometry(), alignment)
       await navigate('/forgot-password')
       await text('Forgot your password?')
@@ -230,11 +230,26 @@ try {
     await navigate('/account/status'); await text('Pending owner approval'); await send('Page.reload'); await text('Pending owner approval')
     await screenshot('1440-pending-approval')
   })
-  await check('Owner requests corrections; dialogs trap focus and restore it', async () => {
-    await logout(); await login(owner, password); await button('Request corrections')
+  await check('Application rows have one Review action and the review dialog restores focus', async () => {
+    await logout(); await login(owner, password)
+    const review = '.onboarding-row-actions .admin-primary'
+    for (const width of [1440, 768, 390]) {
+      await viewport(width)
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+      assert.deepEqual(await evaluate('[...document.querySelectorAll(".onboarding-row-actions button")].map(button => button.textContent)'), ['Review'])
+      await screenshot(width + '-application-actions')
+    }
+    await viewport(1440)
+    await evaluate(`document.querySelector('${review}').focus()`)
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 }
+    await send('Input.dispatchKeyEvent', { ...enter, type: 'keyDown', text: '\r' })
+    await send('Input.dispatchKeyEvent', { ...enter, type: 'keyUp' })
+    await until('document.querySelector("dialog[open] h2")?.textContent === "Approve room assignment"', 'keyboard opens the application review')
+    await button('Request corrections')
+    await until('document.activeElement.textContent === "Request corrections"', 'focus moved to the correction form heading')
     for (let n = 0; n < 8; n++) { await tab(); assert.equal(await evaluate('Boolean(document.activeElement.closest("dialog"))'), true) }
-    await escape(); assert.equal(await evaluate('document.activeElement.textContent.trim()'), 'Request corrections')
-    await button('Request corrections'); await reviewNotes('Please correct your contact number')
+    await escape(); assert.equal(await evaluate(`document.activeElement.matches('${review}')`), true)
+    await b.click(review); await button('Request corrections'); await reviewNotes('Please correct your contact number')
     await text('Corrections requested')
   })
   await check('Applicant corrects their existing application', async () => {
@@ -243,6 +258,18 @@ try {
   })
   await check('Owner approval immediately starts tenancy without a second verification', async () => {
     await logout(); await login(owner, password); await navigate('/admin/dashboard')
+    await text('Property overview')
+    for (const width of [1440, 768, 390]) {
+      await viewport(width)
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
+      assert.equal(await evaluate('document.querySelector(".editorial-owner-heading .editorial-property-name").textContent'), 'Browser House')
+      await screenshot(width + '-owner-overview')
+    }
+    await viewport(1440)
+    await b.click('.admin-bell')
+    await text('Admin notifications')
+    await escape()
+    await until('document.activeElement.matches(".admin-bell")', 'owner notification focus restored')
     await b.click('a[href^="#/admin/applications?application="]')
     await text('Approve room assignment')
     assert.equal(await evaluate('document.querySelector("dialog input[name=roomId]").value'),roomId); await reviewNotes('Room agreement and identity reviewed');
@@ -257,6 +284,14 @@ try {
     assert.equal(await evaluate('Boolean(document.querySelector("input[name=code]"))'),false);
     const approval=await readFile(path.join(mailDirectory,applicantId+'.approval.txt'),'utf8');
     assert.match(approval,/No additional verification/); assert.doesNotMatch(approval,/single-use activation code/);
+    assert.equal(await evaluate('Boolean(document.querySelector(".editorial-overview-header .editorial-room-plaque"))'), true)
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".editorial-room-plaque strong")).fontSize'), '20px')
+    assert.match(await evaluate('document.querySelector(".resident-inbox-launch").getAttribute("aria-label")'), /^Notifications/u)
+    assert.doesNotMatch(await evaluate('document.querySelector(".resident-inbox-launch").textContent'), /Notifications/u)
+    await b.click('.resident-inbox-launch')
+    await until('document.querySelector("dialog[open] h2")?.textContent === "Notifications"', 'resident notification dialog')
+    await escape()
+    await until('document.activeElement.matches(".resident-inbox-launch")', 'resident notification focus restored')
     await screenshot('1440-active-stay');
   })
   await check('Narrow account pages contain only real account data and support history', async () => {
@@ -278,7 +313,7 @@ try {
     await screenshot('390-pending-approval')
   })
   await check('Rejection before approval leaves the room unassigned', async () => {
-    await logout(); await login(owner,password); await button('Reject'); await reviewNotes('No room agreement'); await text('Rejected');
+    await logout(); await login(owner,password); await button('Review'); await b.click('.onboarding-more-actions summary'); await button('Reject application'); await reviewNotes('No room agreement'); await text('Rejected');
     const r=(await api('/owner/rooms')).data[0]; assert.equal(r.held,0); assert.equal(r.active,1);
     await b.click('button[aria-label="Open admin navigation"]'); await tab();
     assert.equal(await evaluate('Boolean(document.activeElement.closest(".admin-sidebar"))'),true); await escape();

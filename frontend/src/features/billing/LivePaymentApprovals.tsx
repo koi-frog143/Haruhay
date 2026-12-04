@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AdminLayout from '../owner/AdminLayout'
 import { AdminHeading, AdminIcon, AdminStatus, AdminTable } from '../owner/AdminUI'
 import ResidentDialog from '../../shared/ResidentDialog'
@@ -9,6 +9,7 @@ import { api, ApiError } from '../auth/registrationApi'
 import { paymentDateLabel, paymentMethod, paymentPath, paymentStatus, proofLink, receiptLink, receiptNumber } from './paymentApi'
 import type { Payment } from './paymentApi'
 import LoadingSkeleton from '../../shared/LoadingSkeleton'
+import { WebIcon } from '../../shared/WebIcon'
 
 export default function LivePaymentApprovals({ residentId, paymentId }: { residentId: string; paymentId: string }) {
   const workspace = useWorkspaceData(getWorkspaceSession)
@@ -18,6 +19,7 @@ export default function LivePaymentApprovals({ residentId, paymentId }: { reside
   const [selected, setSelected] = useState(paymentId)
   const [notice, setNotice] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const results = useRef<HTMLParagraphElement>(null)
   const visible = records.filter(record => (!filter || record.status === filter) &&
     [record.resident_name, record.property_name, record.reference, record.room_label, record.period, periodLabel(record.period)]
       .join(' ').toLowerCase().includes(query.trim().toLowerCase()))
@@ -50,7 +52,7 @@ export default function LivePaymentApprovals({ residentId, paymentId }: { reside
       {query && <button className="admin-secondary" onClick={() => setQuery('')}>Clear search</button>}</div>
     {workspace?.paymentError && <p className="ux-status" data-tone="error" role="alert">{workspace.paymentError}</p>}
     {workspace?.billingLoading ? <LoadingSkeleton variant="list" label="Loading payment reports" /> : <>
-    <p className="ux-results-count" role="status">{visible.length} matching payments</p>
+    <p ref={results} className="ux-results-count" role="status" tabIndex={-1}>{visible.length} matching payments</p>
     <div className="editorial-review-queue">
     <AdminTable columns={['Resident', 'Room / property', 'Billing month', 'Amount', 'Status', 'Action']} rows={visible.map(payment => ({
       key: payment.id, cells: [
@@ -68,6 +70,9 @@ export default function LivePaymentApprovals({ residentId, paymentId }: { reside
       closeReview()
       setNotice(message)
       await refresh()
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) results.current?.focus({ preventScroll: true })
+      })
     }} />}
   </AdminLayout>
 }
@@ -79,13 +84,24 @@ function ReviewPayment({ id, onClose, onSaved }: { id: string; onClose: () => vo
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
   const [verified, setVerified] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [reason, setReason] = useState('')
+  const confirmation = useRef<HTMLParagraphElement>(null)
+  const continueButton = useRef<HTMLButtonElement>(null)
+  const returnToReview = useRef(false)
   useEffect(() => {
     let active = true
     api<Payment>(paymentPath('owner', id)).then(record => { if (active) setPayment(record) })
       .catch(error => { if (active) setError(error instanceof Error ? error.message : 'Could not load this payment.') })
     return () => { active = false }
   }, [attempt, id])
+  useEffect(() => {
+    if (confirming) confirmation.current?.focus({ preventScroll: true })
+    else if (returnToReview.current) {
+      returnToReview.current = false
+      continueButton.current?.focus({ preventScroll: true })
+    }
+  }, [confirming])
 
   async function review(action: 'approve' | 'decline' | 'reverse') {
     if (!payment || busy || stale) return
@@ -98,15 +114,40 @@ function ReviewPayment({ id, onClose, onSaved }: { id: string; onClose: () => vo
       await onSaved(action === 'approve' ? 'Payment verified. The balance and receipt are updated.' : action === 'decline' ? 'Payment declined. The resident can see your reason.' : 'Payment reversed. The bill balance was restored.')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save the decision.')
-      setStale(error instanceof ApiError && error.status === 409)
+      if (error instanceof ApiError && error.status === 409) {
+        setStale(true)
+        setConfirming(false)
+      }
     } finally {
       setBusy(false)
     }
+  }
+  function continueToVerification() {
+    if (!verified) { setError('Confirm you checked the payment against your own records.'); return }
+    setError('')
+    setConfirming(true)
+  }
+  function cancelVerification() {
+    setError('')
+    returnToReview.current = true
+    setConfirming(false)
   }
   function reload() { setPayment(undefined); setStale(false); setVerified(false); setError(''); setAttempt(value => value + 1) }
   const pending = payment?.status === 'PENDING'
   const remainingCents = payment ? Math.round(payment.balance * 100) - Math.round(payment.amount * 100) : 0
   const exceedsBalance = remainingCents < 0
+  if (confirming && payment) return <ResidentDialog className="payment-review-dialog payment-confirm-dialog" title="Confirm payment verification" footerNote="" busy={busy} onClose={cancelVerification}>
+    <div className="payment-confirmation-step">
+      <p ref={confirmation} tabIndex={-1} className="web-icon-label"><WebIcon name="receipt" tile />
+        <span>You’ve checked the {money(payment.amount)} payment against your records. Haruhay will issue a receipt and show {money(remainingCents / 100)} remaining on the bill.</span>
+      </p>
+      {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}
+      <div className="payment-confirmation-actions">
+        <button type="button" className="admin-primary" disabled={busy} aria-busy={busy} onClick={() => void review('approve')}>{busy ? 'Verifying payment…' : 'Verify and issue receipt'}</button>
+        <button type="button" className="admin-secondary" disabled={busy} onClick={cancelVerification}>Cancel</button>
+      </div>
+    </div>
+  </ResidentDialog>
   return <ResidentDialog className="payment-review-dialog" title={pending || !payment ? 'Review payment' : 'Payment details'} footerNote="" busy={busy} onClose={onClose}>
     {!payment && !error && <LoadingSkeleton variant="detail" label="Loading payment" />}
     {payment && <>
@@ -129,7 +170,7 @@ function ReviewPayment({ id, onClose, onSaved }: { id: string; onClose: () => vo
       {payment.receipt_number != null && <p><a href={receiptLink(id).replace('/resident/', '/admin/')}>Receipt {receiptNumber(payment.receipt_number)}</a></p>}
       </div>
       {pending && <section className="editorial-payment-impact" aria-labelledby="payment-impact-title">
-        <h3 id="payment-impact-title">If approved</h3>
+        <h3 id="payment-impact-title" className="web-icon-label"><WebIcon name="wallet" tile />If approved</h3>
         <dl>
           <div><dt>Current bill balance</dt><dd>{money(payment.balance)}</dd></div>
           <div><dt>Reported payment</dt><dd>{money(payment.amount)}</dd></div>
@@ -148,7 +189,7 @@ function ReviewPayment({ id, onClose, onSaved }: { id: string; onClose: () => vo
     {error && <p className="ux-status" data-tone="error" role="alert">{error}</p>}
     <div className="payment-live-actions">
       {(stale || pending && exceedsBalance || !payment && error) && <button className="admin-secondary" disabled={busy} onClick={reload}>Reload payment</button>}
-      {pending && <><button className="admin-primary" disabled={busy || stale || exceedsBalance} onClick={() => void review('approve')}>Approve payment</button>
+      {pending && <><button ref={continueButton} className="admin-primary" disabled={busy || stale || exceedsBalance} onClick={continueToVerification}>Continue to verification</button>
         <button className="admin-secondary" disabled={busy || stale} onClick={() => void review('decline')}>Decline payment</button></>}
       {payment?.status === 'APPROVED' && <button className="ux-danger" disabled={busy || stale} aria-busy={busy} onClick={() => void review('reverse')}>Reverse approval</button>}
     </div>

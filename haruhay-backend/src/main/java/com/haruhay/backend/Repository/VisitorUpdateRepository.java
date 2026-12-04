@@ -1,5 +1,6 @@
 package com.haruhay.backend.Repository;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -10,6 +11,10 @@ public class VisitorUpdateRepository {
 
     public VisitorUpdateRepository(JdbcTemplate db) {
         this.db = db;
+    }
+
+    public List<UUID> requestsForTenancy(UUID tenancyId) {
+        return db.queryForList("SELECT id FROM visitor_requests WHERE tenancy_id=?", UUID.class, tenancyId);
     }
 
     public Integer countHoldingRecipients(String email, long credentials, UUID owner, Long itemId) {

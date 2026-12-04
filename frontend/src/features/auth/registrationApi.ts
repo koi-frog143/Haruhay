@@ -46,6 +46,9 @@ export async function api<T>(path: string, body?: object | URLSearchParams | For
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => ({ message: 'The backend is unavailable. Start Spring Boot and try again.' })) as { message?: string; code?: string; fields?: { field: string; message: string }[] }
   if (!response.ok) {
+    if ((response.status === 401 || response.status === 403) && path.startsWith('/resident/')) {
+      window.dispatchEvent(new Event('haruhay-resident-access-denied'))
+    }
     const fields = Array.isArray(data.fields) ? data.fields.filter(field => typeof field?.field === 'string' && typeof field.message === 'string') : []
     const message = (data.message || 'Request failed.') + (fields.length ? ' ' + fields.map(f => f.field + ': ' + f.message).join('; ') : '')
     throw new ApiError(response.status, message, data.code, fields)

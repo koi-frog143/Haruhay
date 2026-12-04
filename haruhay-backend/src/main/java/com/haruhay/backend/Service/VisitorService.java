@@ -206,6 +206,10 @@ public class VisitorService {
                 if(start.isAfter(reviewed))arrival=start;
             }
         }
+        if (approve && !departure.isAfter(reviewed)) {
+            throw new FlowException(409, "VISIT_WINDOW_ENDED",
+                "The visit window has ended. Decline this request and ask the resident to invite the guest again.");
+        }
         repository.updateReview(approve?"APPROVED":"DECLINED", a, reviewed, reason, arrival, departure, request);
         UUID visit=null;if(approve){visit=UUID.randomUUID();repository.insertExpectedVisit(visit, request);}
         audit(p,visit,a,immediate?"PASS_READY_IMMEDIATELY":"REQUEST_"+r.action(),reason);

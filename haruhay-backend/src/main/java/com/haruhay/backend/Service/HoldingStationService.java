@@ -59,13 +59,17 @@ public class HoldingStationService {
     @Transactional
     public Item create(String email, HoldingStationRequests.CreateItem request) {
         UUID ownerId = ownerId(email);
-        lockOwner(ownerId);
         Map<String, Object> tenancy = activeTenancy(ownerId, request.applicationId());
+        UUID tenancyId = (UUID) tenancy.get("tenancy_id");
+        if (!repository.lockActiveTenancy(tenancyId)) {
+            throw new FlowException(409, "HOLDING_STAY_CHANGED", "The resident's tenancy changed. Refresh the resident list before recording the package.");
+        }
+        lockOwner(ownerId);
         UUID propertyId = (UUID) tenancy.get("property_id");
         ensureSlotAvailable(propertyId, request.slot(), null);
         OffsetDateTime now = OffsetDateTime.now(clock);
         String pin = String.format(Locale.ROOT, "%06d", random.nextInt(1_000_000));
-        long id = repository.insertItem(ownerId, propertyId, request.applicationId(), (UUID) tenancy.get("tenancy_id"),
+        long id = repository.insertItem(ownerId, propertyId, request.applicationId(), tenancyId,
             request.category().trim(), request.description().trim(), clean(request.sender()), request.depositor(),
             clean(request.tracking()), request.slot(), pin, now);
         transaction(id, ownerId, "RECEIVED", now, "Received for " + tenancy.get("full_name") + " • Shelf " + request.slot());

@@ -19,6 +19,7 @@ import com.haruhay.backend.Service.RoomAgreementService;
 import com.haruhay.backend.Service.TenancyService;
 import com.haruhay.backend.Service.VerificationDelivery;
 import com.haruhay.backend.Service.VisitorService;
+import com.haruhay.backend.Service.VisitorUpdates;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,11 +39,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -58,10 +63,12 @@ class TenancyManagementTests {
     @Autowired RoomAgreementService agreements;
     @Autowired TenancyService tenancies;
     @Autowired VisitorService visitors;
+    @Autowired VisitorUpdates visitorUpdates;
     @Autowired MonthlyBillController bills;
     @Autowired PaymentService payments;
     @Autowired HoldingStationService holding;
     @Autowired MaintenanceService maintenance;
+    @Autowired PlatformTransactionManager transactions;
     @MockitoBean VerificationDelivery mail;
     private final AtomicReference<String> emailLink=new AtomicReference<>();
     private UUID property, source;
@@ -148,6 +155,10 @@ class TenancyManagementTests {
         var manualEntry=new VisitorService.Movement("ENTRY","MANUAL",null,true,"ID",null,"Verified at desk");
         assertThat(visitors.movement(OWNER,property,inside,manualEntry)).containsEntry("allowed",true);
         var pass=visitors.issue(RESIDENT,expected,new VisitorService.Pass(false));
+        UUID expectedRequest=db.queryForObject("SELECT request_id FROM visitor_visits WHERE id=?",UUID.class,expected);
+        var shared=visitors.shareStatus(RESIDENT,expectedRequest);
+        var guestUpdate=visitorUpdates.guest(new VisitorService.Scan(shared.shareToken()),"EXPECTED");
+        assertThat(guestUpdate.hasResult()).isFalse();
         var summary=tenancies.summary(OWNER,stay.tenancy());
         assertThat(summary).containsEntry("open_bills",1).containsEntry("ready_passes",1).containsEntry("guests_inside",1);
         assertThat(summary).containsEntry("unclaimed_packages",1).containsEntry("open_repairs",1);
@@ -158,6 +169,11 @@ class TenancyManagementTests {
             .content("{\"reason\":\"Confirmed departure\",\"confirmed\":false}")).andExpect(status().isBadRequest());
         mvc.perform(post(route).with(user(OWNER).roles("OWNER")).with(csrf()).contentType("application/json")
             .content("{\"reason\":\"Confirmed departure\",\"confirmed\":true}")).andExpect(status().isOk());
+        assertThat(guestUpdate.getResult()).isInstanceOfSatisfying(ResponseEntity.class, response ->
+            assertThat(response.getBody()).isInstanceOfSatisfying(VisitorService.GuestPass.class, guest -> {
+                assertThat(guest.status()).isEqualTo("CANCELLED");
+                assertThat(guest.token()).isNull();
+            }));
         assertThat(tenancies.moveOut(OWNER,stay.tenancy(),"Retry reason")).containsEntry("end_reason","Confirmed departure");
         assertThat(db.queryForObject("SELECT count(*) FROM registration_audit WHERE event='TENANCY_ENDED' AND entity_id=?",Integer.class,stay.tenancy())).isOne();
         assertThat(agreements.publicRoom(source).get("available")).isEqualTo(1);
@@ -194,6 +210,37 @@ class TenancyManagementTests {
         assertThat(agreements.publicRoom(source).get("available")).isEqualTo(0);
         assertThat(onboarding.signup(RESIDENT,"Returning resident","09171234567",null,property,RESIDENT))
             .containsEntry("status","PENDING_APPROVAL");
+    }
+
+    @Test void packageIntakeCannotCommitAfterConcurrentMoveOut() throws Exception {
+        var started=new CountDownLatch(1);
+        try (var executor=Executors.newSingleThreadExecutor()) {
+            var intake=new AtomicReference<java.util.concurrent.Future<HoldingStationService.Item>>();
+            new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+                db.queryForObject("SELECT id FROM tenancies WHERE id=? FOR UPDATE",UUID.class,stay.tenancy());
+                intake.set(executor.submit(() -> {
+                    started.countDown();
+                    return packageForStay();
+                }));
+                assertThatCode(() -> assertThat(started.await(5,TimeUnit.SECONDS)).isTrue()).doesNotThrowAnyException();
+                assertThatThrownBy(() -> intake.get().get(600,TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                tenancies.moveOut(OWNER,stay.tenancy(),"Confirmed departure ahead of intake");
+            });
+            assertThatThrownBy(() -> intake.get().get(5,TimeUnit.SECONDS)).hasCauseInstanceOf(FlowException.class);
+        }
+        assertThat(holding.ownerItems(OWNER)).isEmpty();
+    }
+
+    @Test void expiredLegacyVisitorWindowCannotBeApproved() {
+        var now=OffsetDateTime.now();
+        UUID request=visitors.request(RESIDENT,new VisitorService.Request(
+            stay.tenancy(),"Scheduled guest",null,"Visiting",now.plusMinutes(10),now.plusHours(1)));
+        db.update("UPDATE visitor_requests SET arrival=?,departure=? WHERE id=?",now.minusHours(2),now.minusHours(1),request);
+        assertThatThrownBy(() -> visitors.review(OWNER,request,new VisitorService.Review("APPROVE",null)))
+            .isInstanceOfSatisfying(FlowException.class,error -> assertThat(error.code).isEqualTo("VISIT_WINDOW_ENDED"));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM visitor_visits WHERE request_id=?",Integer.class,request)).isZero();
+        visitors.review(OWNER,request,new VisitorService.Review("DECLINE","Visit window passed"));
+        assertThat(visitors.record(OWNER,request)).containsEntry("display_status","DECLINED");
     }
 
     @Test void moveOutLeavesAnotherActiveStayAvailable() throws Exception {
